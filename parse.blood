@@ -1,0 +1,27 @@
+namespace moon
+
+/// Reads `2027-01-05`, `2027-01-05T09:30` or `2027-01-05T09:30:15`, with a space allowed for the `T`.
+/// Fails on a time zone rather than ignoring it.
+pub fn parse(text: str) -> Moment fails { std.Malformed } {
+    if !text.is_ascii() || text.len() < 10 { fail std.Malformed { at: 0 } }
+    let start = Moment.from_date(std.time.parse_date(text[0..10])?)
+    if text.len() == 10 { return start }
+    if text.len() != 16 && text.len() != 19 { fail std.Malformed { at: 10 } }
+    if text.byte(10) != 'T' && text.byte(10) != ' ' { fail std.Malformed { at: 10 } }
+    let hour = two_digits(text, 11, 23)?
+    if text.byte(13) != ':' { fail std.Malformed { at: 13 } }
+    let minute = two_digits(text, 14, 59)?
+    let second = 0i64
+    if text.len() == 19 {
+        if text.byte(16) != ':' { fail std.Malformed { at: 16 } }
+        second = two_digits(text, 17, 59)?
+    }
+    start.add(hour * 3600 + minute * 60 + second, .Second)
+}
+
+priv fn two_digits(text: str, at: u64, most: i64) -> i64 fails { std.Malformed } {
+    let tens = text.byte(at).to_i64() - 48
+    let ones = text.byte(at + 1).to_i64() - 48
+    if tens < 0 || tens > 9 || ones < 0 || ones > 9 || tens * 10 + ones > most { fail std.Malformed { at } }
+    tens * 10 + ones
+}

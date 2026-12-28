@@ -1,0 +1,16 @@
+namespace moon
+
+const UNITS: [Unit; 8] = [.Second, .Minute, .Hour, .Day, .Week, .Month, .Quarter, .Year]
+
+priv fn any_moment(mut t: std.Tape) -> Moment {
+    let day = std.time.civil_from_days(t.int_span(-200_000, 200_000))
+    Moment.from_date(day).add(t.int_span(0, 86_399), .Second)
+}
+
+/// 22:30 UTC on January 5, 2027, in a zone two hours ahead.
+layer LateEvening: std.sys.Clock {
+    fn now() -> u64 { 0 }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: 1_799_188_200_000_000_000 } }
+    fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 7200 }
+    fn sleep(_d: std.time.Duration) { () }
+}

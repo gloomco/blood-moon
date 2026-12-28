@@ -1,0 +1,16 @@
+namespace moon
+
+test "relative words use the largest whole unit" {
+    let now = parse("2027-01-05T09:30")?
+    assert now.relative_to(now) == "just now"
+    assert now.add(1, .Second).relative_to(now) == "in 1 second"
+    assert now.add(-90, .Minute).relative_to(now) == "1 hour ago"
+    assert now.add(20, .Day).relative_to(now) == "in 2 weeks"
+    assert now.add(-13, .Month).relative_to(now) == "1 year ago"
+}
+
+test "from_now counts from the local time" {
+    provide { LateEvening } {
+        assert date(2027, 1, 8)?.from_now()? == "in 1 day"
+    }
+}
