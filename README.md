@@ -49,11 +49,21 @@ Compare moments with `<`, `==` and the other operators.
 | Get the ISO week | `m.iso_week()`, `m.iso_year()` |
 | Count whole units | `born.until(now, .Year)` |
 | Compare by unit | `a.is_same(b, .Month)` |
+| Check a range | `m.is_between(start, end)` |
+| Step through a range | `start.every(2, .Week, end)` |
 | Say it in words | `m.from_now()?`, `m.relative_to(other)` |
 | Format | `m.format("%F %T")` |
 
 The units are `Second`, `Minute`, `Hour`, `Day`, `Week`, `Month`, `Quarter` and `Year`. Weeks start
 on Monday. Adding a month to January 31 gives the last day of February.
+
+`every` works in a `for` loop and never goes past the end:
+
+```blood
+for m in moon.date(2027, 1, 31)?.every(1, .Month, moon.date(2027, 4, 30)?) {
+    m.format("%F")    // "2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"
+}
+```
 
 `parse` also reads fractions of a second, such as `2027-01-05T09:30:15.250`. Show them with
 `%N` in `format`, which always gives nine digits.

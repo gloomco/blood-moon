@@ -1,0 +1,32 @@
+namespace moon
+
+/// Whether this moment falls from `start` to `end`, including both.
+pub fn Moment.is_between(m: Moment, start: Moment, end: Moment) -> bool { start <= m && m <= end }
+
+/// This moment, then every `step` units after it, never passing `end`. Each is counted from the
+/// first, so monthly steps from January 31 give February 28, then March 31. Gives nothing when
+/// `end` is earlier.
+pub fn Moment.every(m: Moment, step: i64, unit: Unit, end: Moment) -> Steps requires step >= 1 {
+    // `until` is 0, not negative, when `end` is less than one unit earlier.
+    let last: i64 = if end < m { -1 } else { m.until(end, unit) }
+    Steps { start: m, step, unit, offset: 0, last }
+}
+
+/// The moments `Moment.every` gives. A `for` loop does not use them up, so you can loop again.
+@derive(Copy)
+pub struct Steps {
+    priv start: Moment
+    priv step: i64
+    priv unit: Unit
+    priv offset: i64
+    priv last: i64
+}
+
+impl std.Iter<Moment> for Steps {
+    fn next(mut s: Steps) -> Option<Moment> {
+        if s.offset > s.last { return .None }
+        let moment = s.start.add(s.offset, s.unit)
+        s.offset += s.step
+        .Some(moment)
+    }
+}

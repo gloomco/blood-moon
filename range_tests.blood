@@ -1,0 +1,35 @@
+namespace moon
+
+test "between includes both ends" {
+    let start = date(2027, 1, 5)?
+    let end = date(2027, 1, 7)?
+    assert start.is_between(start, end) && end.is_between(start, end)
+    assert !start.add(-1, .Second).is_between(start, end)
+    assert !end.add(1, .Second).is_between(start, end)
+}
+
+test "every counts each step from the start and includes the end" {
+    let dates: Vec<str> = []
+    for m in date(2027, 1, 31)?.every(1, .Month, date(2027, 4, 30)?) { dates.push(m.format("%F")) }
+    assert dates == ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]
+}
+
+test "every stops before a step that would pass the end" {
+    let dates: Vec<str> = []
+    for m in date(2027, 1, 5)?.every(2, .Week, date(2027, 2, 1)?) { dates.push(m.format("%F")) }
+    assert dates == ["2027-01-05", "2027-01-19"]
+}
+
+test "every gives only the start when the step is huge" {
+    let start = date(2027, 1, 5)?
+    let count: u64 = 0
+    for _ in start.every(9_223_372_036_854_775_807, .Day, start.add(1, .Day)) { count += 1 }
+    assert count == 1
+}
+
+test "every gives nothing when the end is earlier" {
+    let start = parse("2027-01-05T09:30")?
+    let count: u64 = 0
+    for _ in start.every(1, .Day, start.add(-1, .Second)) { count += 1 }
+    assert count == 0
+}
