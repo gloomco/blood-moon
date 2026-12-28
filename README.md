@@ -15,20 +15,12 @@ Blood is pre-alpha and changes between releases. This version is tested with Blo
 ## Install
 
 ```sh
-blood pkg add github:griggsjared/moon-blood --branch main --name moon
+blood pkg add time --caps Fs
+blood pkg add github:griggsjared/blood-moon --branch main --name moon --caps Clock,Fs
 ```
 
-`moon` reads the clock and your computer's time zone files, and Blood asks you to approve both. In
-your `package.blood`, add `caps` to the `moon` dependency and a grant for the `time` package it
-uses, then run `blood pkg lock`:
-
-```blood
-deps: [Dep { name: "moon", source: ..., caps: [.Clock, .Fs] }]
-grants: [Grant { via: ["moon", "time"], caps: [.Fs] }]
-```
-
-If your package has its own `caps`, it needs `.Clock` and `.Fs` too. In a workspace, the grant goes
-in `workspace.blood`.
+`moon` reads the clock and your computer's time zone files, so Blood asks you to approve both. If
+your package has its own `caps`, it needs `.Clock` and `.Fs` too.
 
 [`examples/meeting`](examples/meeting/main.blood) is a small program that shows a weekly meeting in
 several time zones. From a copy of this repository, run:
