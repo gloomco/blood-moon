@@ -2,5 +2,8 @@ Package {
     name: "meeting"
     entry: "meeting.main"
     caps: [.Clock, .Env, .Fs, .Stdio]
-    deps: [Dep { name: "moon", source: .Path { path: "../.." }, caps: [.Clock, .Fs] }]
+    deps: [
+        Dep { name: "moon", source: .Path { path: "../.." }, caps: [.Clock, .Fs] },
+        Dep { name: "time", source: .Blood, caps: [.Fs] },
+    ]
 }
