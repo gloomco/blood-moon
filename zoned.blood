@@ -10,11 +10,21 @@ pub fn zone(name: str) -> time.TimeZone needs { std.sys.Fs } fails { Error, std.
     }
 }
 
-/// An instant as seen in a time zone. It borrows the zone, so it cannot outlive it.
+/// An instant as seen in a time zone. It borrows the zone, so it cannot outlive it. Comparing two
+/// compares the instants, whatever their zones.
 @derive(Copy)
 pub struct Zoned {
     priv utc: Moment
     priv zone: view time.TimeZone
+}
+
+impl Eq for Zoned {
+    fn eq(a: Zoned, b: Zoned) -> bool { a.utc == b.utc }
+}
+
+impl Ord for Zoned {
+    fn cmp(a: Zoned, b: Zoned) -> Ordering { a.utc.cmp(b.utc) }
+    fn unordered(_z: Zoned) -> bool { false }
 }
 
 /// The instant when clocks in `zone` show this moment. A time skipped when clocks go forward moves
@@ -40,16 +50,77 @@ pub fn Moment.in_zone_strict(m: Moment, zone: time.TimeZone) -> Zoned fails { Er
 /// This moment read as UTC and shown in `zone`, so use it on `now_utc` rather than `now`.
 pub fn Moment.to_zone(m: Moment, zone: time.TimeZone) -> Zoned { Zoned { utc: m, zone } }
 
+// Methods that return a `Zoned` take `move z`, so the result borrows only the zone, not `z`.
+// Callers can then return it from their own functions.
+
 /// The same instant in another zone.
-pub fn Zoned.to_zone(z: Zoned, zone: time.TimeZone) -> Zoned { Zoned { utc: z.utc, zone } }
+pub fn Zoned.to_zone(move z: Zoned, zone: time.TimeZone) -> Zoned { Zoned { utc: z.utc, zone } }
 
 /// The date and time that clocks in the zone show.
-pub fn Zoned.moment(z: Zoned) -> Moment {
-    let info = z.zone.offset_at(day_number(z.utc) * 86_400 + second_of_day(z.utc))
-    z.utc.add(info.offset_secs.to_i64(), .Second)
-}
+pub fn Zoned.moment(z: Zoned) -> Moment { z.utc.add(z.offset(), .Second) }
 
 /// Fails outside the same range as `Moment.timestamp`.
 pub fn Zoned.timestamp(z: Zoned) -> std.time.Timestamp fails { Error } { z.utc.timestamp()? }
 
 pub fn Zoned.format(z: Zoned, pattern: str) -> str { z.moment().format(pattern) }
+
+/// Hours and shorter count real time. Days and longer keep the clock time, as `in_zone` reads it,
+/// so a day can be 23 or 25 hours. Stops the program out of range, as `Moment.add` does.
+pub fn Zoned.add(move z: Zoned, n: i64, unit: Unit) -> Zoned {
+    if is_real_time(unit) { return Zoned { utc: z.utc.add(n, unit), ..z } }
+    // `in_zone` would turn the second of two repeated times into the first.
+    if n == 0 { return z }
+    z.moment().add(n, unit).in_zone(z.zone)
+}
+
+/// The first instant of the hour, day, month or other unit that holds this one. A clock change ends
+/// one hour and starts another, and a day whose midnight is skipped starts later.
+pub fn Zoned.start_of(move z: Zoned, unit: Unit) -> Zoned {
+    let start = z.moment().start_of(unit)
+    if !is_real_time(unit) { return start.in_zone(z.zone) }
+    let same_offset = Zoned { utc: start.add(-z.offset(), .Second), ..z }
+    if same_offset.offset() == z.offset() { same_offset } else { change_between(same_offset, z) }
+}
+
+/// The last nanosecond of the unit that holds this instant, split at clock changes as in
+/// `start_of`.
+pub fn Zoned.end_of(move z: Zoned, unit: Unit) -> Zoned {
+    let local = z.moment()
+    // Clocks can show the last second of a day twice, so step back from the start of the next.
+    let next = if is_real_time(unit) {
+        let same_offset = Zoned { utc: local.end_of(unit).add(-z.offset(), .Second), ..z }
+        if same_offset.offset() == z.offset() { return same_offset }
+        change_between(z, same_offset)
+    } else {
+        local.start_of(unit).add(1, unit).in_zone(z.zone)
+    }
+    Zoned { utc: next.utc.add(-1, .Second).end_of(.Second), ..z }
+}
+
+/// The most whole units that `add` can move this instant without passing `end`, negative when `end`
+/// is earlier. Days and longer are counted on this zone's clocks.
+pub fn Zoned.until(z: Zoned, end: Zoned, unit: Unit) -> i64 {
+    if is_real_time(unit) { return z.utc.until(end.utc, unit) }
+    let local_end = end.to_zone(z.zone)
+    if end < z { return -local_end.until(z, unit) }
+    // A clock change between the two can put the count on the clocks one unit out.
+    let n = z.moment().until(local_end.moment(), unit)
+    if z.add(n, unit) > end { n - 1 } else if z.add(n + 1, unit) <= end { n + 1 } else { n }
+}
+
+priv fn is_real_time(unit: Unit) -> bool { unit is .Second | .Minute | .Hour }
+
+priv fn Zoned.offset(z: Zoned) -> i64 {
+    z.zone.offset_at(day_number(z.utc) * 86_400 + second_of_day(z.utc)).offset_secs.to_i64()
+}
+
+// The instant clocks change, when they do so once after `from` and by `to`.
+priv fn change_between(move from: Zoned, to: Zoned) -> Zoned {
+    let before = from.start_of(.Second)
+    let after = before.add(before.until(to, .Second), .Second)
+    while before.until(after, .Second) > 1 {
+        let middle = before.add(before.until(after, .Second) / 2, .Second)
+        if middle.offset() == from.offset() { before = middle } else { after = middle }
+    }
+    after
+}

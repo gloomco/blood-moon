@@ -116,11 +116,25 @@ When clocks go forward, some times are skipped: `in_zone` moves them later by th
 amount, so 02:30 in New York becomes 03:30. When clocks go back, some times happen twice, and it
 uses the first. `in_zone_strict` fails for both.
 
+`add`, `start_of`, `end_of` and `until` work on a `Zoned` too. Days and longer keep the clock time,
+while hours and shorter count real time. The two differ when clocks change:
+
+```blood
+// New York's clocks go forward early on March 14, 2027.
+let saturday = moon.parse("2027-03-13T09:00")?.in_zone(new_york)
+saturday.add(1, .Day).format("%F %T")      // "2027-03-14 09:00:00"
+saturday.add(24, .Hour).format("%F %T")    // "2027-03-14 10:00:00"
+```
+
+Comparing with `<` and `==` compares instants, so 09:00 in New York equals 14:00 in London when they
+are the same instant.
+
 A `Zoned` borrows its zone, so the zone has to stay in scope for as long as you use it.
 
 ## Limits
 
-- `add`, `start_of` and other date math work on a `Moment`, not yet on a `Zoned`.
+- `Zoned` has no `next`, `every` or other methods beyond those above. Use them on
+  `call.moment()`, then call `in_zone` again.
 - Zones come from `/usr/share/zoneinfo`, which Windows and some small containers do not have.
 - `parse` refuses text with a `Z` or an offset; use `parse_utc` for that.
 - Words and names are in English only.
