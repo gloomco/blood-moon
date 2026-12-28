@@ -18,6 +18,18 @@ Blood is pre-alpha and changes between releases. This version is tested with Blo
 blood pkg add github:griggsjared/moon-blood --branch main --name moon
 ```
 
+`moon` reads the clock and your computer's time zone files, and Blood asks you to approve both. In
+your `package.blood`, add `caps` to the `moon` dependency and a grant for the `time` package it
+uses, then run `blood pkg lock`:
+
+```blood
+deps: [Dep { name: "moon", source: ..., caps: [.Clock, .Fs] }]
+grants: [Grant { via: ["moon", "time"], caps: [.Fs] }]
+```
+
+If your package has its own `caps`, it needs `.Clock` and `.Fs` too. In a workspace, the grant goes
+in `workspace.blood`.
+
 ## Dates
 
 A `Moment` is a date and time without a time zone. Its methods are fluent: each one that moves it
