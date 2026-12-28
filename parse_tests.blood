@@ -29,8 +29,8 @@ test "an offset is taken away to give UTC" {
 }
 
 test "text without a whole offset is refused where the offset belongs" {
-    for (text, at) in [("2027-01-05", 10u64), ("2027-01-05T09:30:00", 19), ("2027-01-05T09:30-5:00", 16), ("2027-01-05T09:30-0500", 16), ("2027-01-05T09:30-05.00", 16), ("2027-01-05T09:30+05:000", 16), ("2027-01-05T09:30+24:00", 16), ("2027-01-05T09:30+05:60", 16), ("2027-01-05T09:30ZZ", 16)] {
-        assert refusal(try parse_utc(text)) == "text does not have Z or an offset such as -05:00 at byte $at"
+    for (text, at) in [("2027-01-05", 10u64), ("2027-01-05T09:30:00", 19), ("2027-01-05T09:30-5:00", 16), ("2027-01-05T09:30-05.00", 16), ("2027-01-05T09:30+05:000", 16), ("2027-01-05T09:30+24:00", 16), ("2027-01-05T09:30+05:60", 16), ("2027-01-05T09:30ZZ", 16)] {
+        assert refusal(try parse_utc(text)) == "text needs a valid offset at byte $at, such as Z or -05:00"
     }
     assert refusal(try parse_utc("2027-01-05Z")) == refusal(try parse("2027-01-05Z"))
 }

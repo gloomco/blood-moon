@@ -23,16 +23,12 @@ pub fn parse(text: str) -> Moment fails { Error } {
     from_parts(whole.at.date, std.time.TimeOfDay { nano: std.time.Nano(nano), ..whole.at.time })
 }
 
-/// Reads a time as `parse` does, followed by `Z` or an offset such as `-05:00`, and converts it to
-/// UTC. Fails without one rather than guessing the zone.
+/// Reads a date and time as `parse` does, followed by `Z` or an offset such as `-05:00`, and
+/// converts it to UTC. Fails without one rather than guessing the zone.
 pub fn parse_utc(text: str) -> Moment fails { Error } {
     // The shortest time, `2027-01-05T09:30`, ends here. Any earlier `-` is part of the date.
-    let at: u64 = 16
+    let at = std.num.min(16, text.len())
     while at < text.len() && text.byte(at) != 'Z' && text.byte(at) != '+' && text.byte(at) != '-' { at += 1 }
-    if at >= text.len() {
-        parse(text)?
-        fail .InvalidOffset { at: text.len() }
-    }
     let local = parse(text[0..at])?
     local.add(-offset_minutes(text, at)?, .Minute)
 }

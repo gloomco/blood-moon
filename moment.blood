@@ -17,7 +17,7 @@ pub fn now() -> Moment needs { std.sys.Clock } fails { std.sys.IoError } {
 }
 
 pub fn now_utc() -> Moment needs { std.sys.Clock } {
-    Moment { at: std.time.utc(std.sys.Clock.wall()) }
+    Moment.from_timestamp(std.sys.Clock.wall())
 }
 
 /// Midnight at the start of the current local day.

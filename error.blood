@@ -20,8 +20,8 @@ impl Show for Error {
             .InvalidDay { year, month, day } => "${std.time.month_long(month)} $year has no day $day",
             .InvalidTime { hour, minute, second } => "hour $hour, minute $minute, second $second is not a time of day",
             .InvalidText { at } => "text does not look like 2027-01-05T09:30:15.250 from byte $at",
-            .InvalidOffset { at } => "text does not have Z or an offset such as -05:00 at byte $at",
-            .InvalidTimestamp { moment } => "$moment is outside the timestamp range, 1677-09-21 to 2262-04-11",
+            .InvalidOffset { at } => "text needs a valid offset at byte $at, such as Z or -05:00",
+            .InvalidTimestamp { moment } => "$moment is outside the timestamp range, 1677-09-21T00:12:43 to 2262-04-11T23:47:16",
         })
     }
 }
