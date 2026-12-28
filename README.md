@@ -41,7 +41,7 @@ Compare moments with `<`, `==` and the other operators.
 |---|---|
 | Get the current time | `moon.now()?`, `moon.today()?`, `moon.now_utc()` |
 | Make one | `moon.date(2027, 1, 5)?`, `moon.datetime(2027, 1, 5, 9, 30, 0)?`, `moon.parse("2027-01-05 09:30")?` |
-| Read a part | `m.year()`, `m.month()`, `m.day()`, `m.hour()`, `m.minute()`, `m.second()` |
+| Read a part | `m.year()`, `m.month()`, `m.day()`, `m.hour()`, `m.minute()`, `m.second()`, `m.nanosecond()` |
 | Set the time | `m.with_time(9, 30)?` |
 | Move | `m.add(3, .Day)`, `m.add(-1, .Year)`, `m.add_weekdays(5)` |
 | Find an edge | `m.start_of(.Week)`, `m.end_of(.Quarter)` |
@@ -54,6 +54,9 @@ Compare moments with `<`, `==` and the other operators.
 
 The units are `Second`, `Minute`, `Hour`, `Day`, `Week`, `Month`, `Quarter` and `Year`. Weeks start
 on Monday. Adding a month to January 31 gives the last day of February.
+
+`parse` also reads fractions of a second, such as `2027-01-05T09:30:15.250`. Show them with
+`%N` in `format`, which always gives nine digits.
 
 An impossible date or time, or text that `parse` cannot read, fails with a `moon.Error` that says
 what is wrong:

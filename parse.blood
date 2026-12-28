@@ -1,7 +1,7 @@
 namespace moon
 
-/// Reads `2027-01-05`, `2027-01-05T09:30` or `2027-01-05T09:30:15`, with a space allowed for the `T`.
-/// Fails on a time zone rather than ignoring it.
+/// Reads `2027-01-05`, alone or followed by `T09:30`, `T09:30:15` or `T09:30:15.250`. The `T` can be a
+/// space, and a fraction has up to nine digits. Fails on a time zone rather than ignoring it.
 pub fn parse(text: str) -> Moment fails { Error } {
     let year = digits(text, 0, 4)?
     expect(text, 4, '-')?
@@ -18,8 +18,20 @@ pub fn parse(text: str) -> Moment fails { Error } {
 
     expect(text, 16, ':')?
     let second = digits(text, 17, 2)?.to_u8()
-    if text.len() > 19 { fail .InvalidText { at: 19 } }
-    datetime(year, month, day, hour, minute, second)?
+    let nano = if text.len() == 19 { 0 } else { fraction(text)? }
+    let whole = datetime(year, month, day, hour, minute, second)?
+    from_parts(whole.at.date, std.time.TimeOfDay { nano: std.time.Nano(nano), ..whole.at.time })
+}
+
+priv fn fraction(text: str) -> u32 fails { Error } {
+    expect(text, 19, '.')?
+    let nano = digits(text, 20, 1)?
+    for at in 21..29 {
+        // Digits left out at the end count as zeros: `.25` is 250 million nanoseconds.
+        nano = nano * 10 + if at < text.len() { digits(text, at, 1)? } else { 0 }
+    }
+    if text.len() > 29 { fail .InvalidText { at: 29 } }
+    nano.to_u32()
 }
 
 priv fn expect(text: str, at: u64, wanted: u8) fails { Error } {

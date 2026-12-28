@@ -59,6 +59,9 @@ pub fn Moment.minute(m: Moment) -> u8 { m.at.time.minute }
 
 pub fn Moment.second(m: Moment) -> u8 { m.at.time.second }
 
+/// The part of a second, from `0` to `999_999_999`.
+pub fn Moment.nanosecond(m: Moment) -> u32 { m.at.time.nano }
+
 pub fn Moment.date(m: Moment) -> std.time.Date { m.at.date }
 
 pub fn Moment.weekday(m: Moment) -> std.time.Weekday { std.time.weekday(m.at.date) }

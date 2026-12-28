@@ -16,7 +16,7 @@ impl Show for Error {
             .InvalidMonth { month } => "month $month is not between 1 and 12",
             .InvalidDay { year, month, day } => "${std.time.month_long(month)} $year has no day $day",
             .InvalidTime { hour, minute, second } => "hour $hour, minute $minute, second $second is not a time of day",
-            .InvalidText { at } => "text does not look like 2027-01-05T09:30:15 from byte $at",
+            .InvalidText { at } => "text does not look like 2027-01-05T09:30:15.250 from byte $at",
         })
     }
 }
