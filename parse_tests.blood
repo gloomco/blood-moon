@@ -21,3 +21,16 @@ test "text in the right form still needs a real date and time" {
     assert refusal(try parse("2027-02-29")) == "February 2027 has no day 29"
     assert refusal(try parse("2027-01-05T24:00")) == "hour 24, minute 0, second 0 is not a time of day"
 }
+
+test "an offset is taken away to give UTC" {
+    assert parse_utc("2027-01-05T09:30:00-05:00")? == parse("2027-01-05T14:30")?
+    assert parse_utc("2027-01-01 03:00+05:45")? == parse("2026-12-31T21:15")?
+    assert parse_utc("2027-01-05T09:30:15.25Z")? == parse("2027-01-05T09:30:15.25")?
+}
+
+test "text without a whole offset is refused where the offset belongs" {
+    for (text, at) in [("2027-01-05", 10u64), ("2027-01-05T09:30:00", 19), ("2027-01-05T09:30-5:00", 16), ("2027-01-05T09:30-0500", 16), ("2027-01-05T09:30-05.00", 16), ("2027-01-05T09:30+05:000", 16), ("2027-01-05T09:30+24:00", 16), ("2027-01-05T09:30+05:60", 16), ("2027-01-05T09:30ZZ", 16)] {
+        assert refusal(try parse_utc(text)) == "text does not have Z or an offset such as -05:00 at byte $at"
+    }
+    assert refusal(try parse_utc("2027-01-05Z")) == refusal(try parse("2027-01-05Z"))
+}

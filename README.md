@@ -41,6 +41,8 @@ Compare moments with `<`, `==` and the other operators.
 |---|---|
 | Get the current time | `moon.now()?`, `moon.today()?`, `moon.now_utc()` |
 | Make one | `moon.date(2027, 1, 5)?`, `moon.datetime(2027, 1, 5, 9, 30, 0)?`, `moon.parse("2027-01-05 09:30")?` |
+| Read UTC text or a timestamp | `moon.parse_utc("2027-01-05T09:30:00-05:00")?`, `moon.Moment.from_timestamp(t)` |
+| Get a UTC timestamp | `m.timestamp()?` |
 | Read a part | `m.year()`, `m.month()`, `m.day()`, `m.hour()`, `m.minute()`, `m.second()`, `m.nanosecond()` |
 | Set the time | `m.with_time(9, 30)?` |
 | Move | `m.add(3, .Day)`, `m.add(-1, .Year)`, `m.add_weekdays(5)` |
@@ -68,6 +70,16 @@ for m in moon.date(2027, 1, 31)?.every(1, .Month, moon.date(2027, 4, 30)?) {
 `parse` also reads fractions of a second, such as `2027-01-05T09:30:15.250`. Show them with
 `%N` in `format`, which always gives nine digits.
 
+`parse_utc` needs a `Z` or an offset at the end of the text, and converts the time to UTC:
+
+```blood
+let sent = moon.parse_utc("2027-01-05T09:30:00-05:00")?
+sent.format("%F %T")    // "2027-01-05 14:30:00"
+```
+
+`timestamp` treats a `Moment` as UTC, so call it on `moon.now_utc()`, not `moon.now()`. It gives a
+`std.time.Timestamp`, and fails for dates outside its range, about 1677 to 2262.
+
 An impossible date or time, or text that `parse` cannot read, fails with a `moon.Error` that says
 what is wrong:
 
@@ -80,7 +92,7 @@ Functions that read the clock say so with `needs { std.sys.Clock }`, so a test c
 
 ## Limits
 
-- No time zones. Text with one, such as `2027-01-05T09:30:00Z`, is refused.
+- No named time zones. `parse` refuses text with a `Z` or an offset; use `parse_utc` for that.
 - Words and names are in English only.
 
 ## License
