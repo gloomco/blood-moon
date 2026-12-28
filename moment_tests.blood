@@ -1,0 +1,131 @@
+namespace moon
+
+const UNITS: [Unit; 8] = [.Second, .Minute, .Hour, .Day, .Week, .Month, .Quarter, .Year]
+
+priv fn any_moment(mut t: std.Tape) -> Moment {
+    let day = std.time.civil_from_days(t.int_span(-200_000, 200_000))
+    Moment.from_date(day).add(t.int_span(0, 86_399), .Second)
+}
+
+test "dates and times are read, and anything else is refused" {
+    assert "${parse("2027-01-05")?}" == "2027-01-05T00:00:00"
+    assert "${parse("2027-01-05 09:30")?}" == "2027-01-05T09:30:00"
+    assert "${parse("2027-01-05T23:59:58")?}" == "2027-01-05T23:59:58"
+    for text in ["", "2027-02-29", "2027-01-05T24:00", "2027-01-05T09:60", "2027-01-05x09:30", "2027-01-05T09-30", "2027-01-05T09:30:1", "2027-01-05T09:30:00Z", "2027-01-05T09:30+01", "2027-01-05T+9:30", "2027-01-0é"] {
+        assert (try { let _ = parse(text)?; false } catch { std.Malformed { .. } => true })
+    }
+}
+
+test "a date the calendar does not have is refused" {
+    assert date(2028, 2, 29)? == parse("2028-02-29")?
+    for (month, day) in [(2u8, 29u8), (13u8, 1u8), (0u8, 1u8), (4u8, 31u8), (1u8, 0u8)] {
+        assert (try { let _ = date(2027, month, day)?; false } catch { std.Malformed { .. } => true })
+    }
+}
+
+test "adding carries into the next unit and keeps the time" {
+    let m = parse("2027-12-31T23:59:30")?
+    assert m.add(45, .Second) == parse("2028-01-01T00:00:15")?
+    assert m.add(-24, .Hour) == parse("2027-12-30T23:59:30")?
+    assert m.add(2, .Week) == parse("2028-01-14T23:59:30")?
+    assert m.add(-1, .Quarter) == parse("2027-09-30T23:59:30")?
+}
+
+test "adding months uses the last day when the month is shorter" {
+    assert date(2027, 1, 31)?.add(1, .Month) == date(2027, 2, 28)?
+    assert date(2028, 2, 29)?.add(1, .Year) == date(2029, 2, 28)?
+}
+
+test "adding weekdays skips weekends both ways" {
+    assert date(2027, 1, 8)?.add_weekdays(1) == date(2027, 1, 11)?
+    assert date(2027, 1, 9)?.add_weekdays(1) == date(2027, 1, 11)?
+    assert date(2027, 1, 11)?.add_weekdays(-6) == date(2027, 1, 1)?
+    assert date(2027, 1, 9)?.add_weekdays(0) == date(2027, 1, 9)?
+}
+
+test "units start and end where the calendar says" {
+    let m = parse("2028-02-17T14:35:50")?
+    let starts = [m.start_of(unit).format("%F %T") for unit in UNITS]
+    assert std.text.join(starts, ", ") == "2028-02-17 14:35:50, 2028-02-17 14:35:00, 2028-02-17 14:00:00, 2028-02-17 00:00:00, 2028-02-14 00:00:00, 2028-02-01 00:00:00, 2028-01-01 00:00:00, 2028-01-01 00:00:00"
+    let ends = [m.end_of(unit).format("%F %T") for unit in UNITS]
+    assert std.text.join(ends, ", ") == "2028-02-17 14:35:50, 2028-02-17 14:35:59, 2028-02-17 14:59:59, 2028-02-17 23:59:59, 2028-02-20 23:59:59, 2028-02-29 23:59:59, 2028-03-31 23:59:59, 2028-12-31 23:59:59"
+}
+
+test "every unit holds the moment and touches the next one" (seed: u64, mut t: std.Tape) {
+    let m = any_moment(mut t)
+    let unit = UNITS[t.pick(8)]
+    let end = m.end_of(unit)
+    assert m.start_of(unit) <= m && m <= end
+    assert m.is_same(end, unit)
+    assert !m.is_same(m.start_of(unit).add(1, unit), unit)
+    assert end.at.time.nano == 999_999_999
+    assert end.add(1, .Second).start_of(.Second) == m.start_of(unit).add(1, unit)
+}
+
+test "until counts only whole units" {
+    let born = date(2000, 2, 29)?
+    assert born.until(date(2027, 2, 27)?, .Year) == 26
+    assert born.until(date(2027, 2, 28)?, .Year) == 27
+    assert parse("2027-01-05T12:00")?.until(parse("2027-01-07T11:59")?, .Day) == 1
+}
+
+test "until gives the most units that fit, and flips sign when reversed" (seed: u64, mut t: std.Tape) {
+    let a = any_moment(mut t)
+    let b = any_moment(mut t)
+    let (from, to) = if a <= b { (a, b) } else { (b, a) }
+    let unit = UNITS[t.pick(8)]
+    let n = from.until(to, unit)
+    assert from.add(n, unit) <= to && to < from.add(n + 1, unit)
+    assert to.until(from, unit) == -n
+}
+
+test "the end of a day is one second short of the next midnight" {
+    let m = date(2027, 1, 5)?
+    assert m.end_of(.Day).until(m.add(1, .Day), .Second) == 0
+    assert m.until(m.end_of(.Day), .Second) == 86_399
+}
+
+test "next and previous never stay on the same day" {
+    let tuesday = parse("2027-01-05T09:30")?
+    assert tuesday.next(.Tue) == parse("2027-01-12T09:30")?
+    assert tuesday.previous(.Tue) == parse("2026-12-29T09:30")?
+    assert tuesday.next(.Mon) == parse("2027-01-11T09:30")?
+    assert tuesday.previous(.Mon) == parse("2027-01-04T09:30")?
+}
+
+test "ISO weeks near New Year belong to the year of their Thursday" {
+    let weeks = [date(2027, 1, 1)?.iso_week(), date(2027, 1, 4)?.iso_week(), date(2024, 12, 30)?.iso_week(), date(2020, 12, 31)?.iso_week()]
+    assert weeks == [53, 1, 1, 53]
+}
+
+test "calendar facts" {
+    assert date(2028, 12, 31)?.day_of_year() == 366
+    let quarters = [date(2027, month, 1)?.quarter() for month in [1u8, 3, 4, 9, 10, 12]]
+    assert quarters == [1, 1, 2, 3, 4, 4]
+    assert date(2027, 1, 10)?.is_weekend() && !date(2027, 1, 11)?.is_weekend()
+}
+
+test "relative words use the largest whole unit" {
+    let now = parse("2027-01-05T09:30")?
+    assert now.relative_to(now) == "just now"
+    assert now.add(1, .Second).relative_to(now) == "in 1 second"
+    assert now.add(-90, .Minute).relative_to(now) == "1 hour ago"
+    assert now.add(20, .Day).relative_to(now) == "in 2 weeks"
+    assert now.add(-13, .Month).relative_to(now) == "1 year ago"
+}
+
+layer LateEvening: std.sys.Clock {
+    fn now() -> u64 { 0 }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns: 1_799_188_200_000_000_000 } }
+    fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 7200 }
+    fn sleep(_d: std.time.Duration) { () }
+}
+
+test "now and today use the local zone" {
+    provide { LateEvening } {
+        assert "${now_utc()}" == "2027-01-05T22:30:00"
+        assert "${now()?}" == "2027-01-06T00:30:00"
+        assert "${today()?}" == "2027-01-06T00:00:00"
+        assert date(2027, 1, 8)?.from_now()? == "in 1 day"
+    }
+}

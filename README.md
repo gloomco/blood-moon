@@ -1,0 +1,64 @@
+# moon
+
+Friendly dates for [Blood](https://blood-lang.org/), in the spirit of PHP's Carbon.
+
+```blood
+let due = moon.parse("2027-01-05T09:30")?.add(1, .Month).end_of(.Month)
+
+due.format("%A, %e %B %Y")                    // "Sunday, 28 February 2027"
+due.is_weekend()                              // true
+due.relative_to(moon.date(2027, 1, 5)?)       // "in 1 month"
+```
+
+Blood is pre-alpha and changes between releases. This version is tested with Blood 0.0.25.
+
+## Install
+
+```sh
+blood pkg add github:griggsjared/moon-blood --branch main --name moon
+```
+
+## Dates
+
+A `Moment` is a date and time without a time zone. Its methods are fluent: each one that moves it
+returns a new `Moment`, so calls chain and read in order, and the original never changes.
+
+```blood
+let start = moon.date(2027, 1, 5)?
+
+let review = start
+    .add(1, .Quarter)
+    .start_of(.Month)
+    .next(.Mon)
+
+review.format("%F")    // "2027-04-05"
+start.format("%F")     // "2027-01-05"
+```
+
+Compare moments with `<`, `==` and the other operators.
+
+| To do this | Write |
+|---|---|
+| Get the current time | `moon.now()?`, `moon.today()?`, `moon.now_utc()` |
+| Make one | `moon.date(2027, 1, 5)?`, `moon.parse("2027-01-05 09:30")?` |
+| Move | `m.add(3, .Day)`, `m.add(-1, .Year)`, `m.add_weekdays(5)` |
+| Find an edge | `m.start_of(.Week)`, `m.end_of(.Quarter)` |
+| Find a weekday | `m.next(.Fri)`, `m.previous(.Mon)` |
+| Count whole units | `born.until(now, .Year)` |
+| Compare by unit | `a.is_same(b, .Month)` |
+| Say it in words | `m.from_now()?`, `m.relative_to(other)` |
+| Format | `m.format("%F %T")` |
+
+The units are `Second`, `Minute`, `Hour`, `Day`, `Week`, `Month`, `Quarter` and `Year`. Weeks start
+on Monday. Adding a month to January 31 gives the last day of February.
+
+Functions that read the clock say so with `needs { std.sys.Clock }`, so a test can provide its own.
+
+## Limits
+
+- No time zones. Text with one, such as `2027-01-05T09:30:00Z`, is refused.
+- Words and names are in English only.
+
+## License
+
+[MIT](LICENSE)

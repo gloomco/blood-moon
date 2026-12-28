@@ -1,0 +1,237 @@
+namespace moon
+
+/// A date and time without a time zone, ordered from earlier to later and shown as
+/// `2027-01-05T09:30:00`. Every operation returns a new `Moment`.
+@derive(Copy, Eq, Ord, Hash)
+pub struct Moment {
+    pub at: std.time.DateTime
+}
+
+/// Weeks start on Monday.
+@derive(Copy, Eq, Show)
+pub enum Unit { Second, Minute, Hour, Day, Week, Month, Quarter, Year }
+
+impl Show for Moment {
+    fn show(m: Moment, mut out: str) { m.at.show(mut out) }
+}
+
+/// The time now in the zone of the machine, or of the `std.sys.Clock` a test provides.
+pub fn now() -> Moment needs { std.sys.Clock } fails { std.sys.IoError } {
+    Moment { at: std.time.local(std.sys.Clock.wall())? }
+}
+
+pub fn now_utc() -> Moment needs { std.sys.Clock } {
+    Moment { at: std.time.utc(std.sys.Clock.wall()) }
+}
+
+/// Midnight at the start of the current local day.
+pub fn today() -> Moment needs { std.sys.Clock } fails { std.sys.IoError } {
+    now()?.start_of(.Day)
+}
+
+/// Midnight at the start of `date`.
+pub fn Moment.from_date(date: std.time.Date) -> Moment {
+    Moment { at: std.time.DateTime { date, time: std.time.TimeOfDay { hour: 0, minute: 0, second: 0, nano: 0 } } }
+}
+
+/// Midnight at the start of a day. Fails when the calendar has no such day, such as February 30.
+pub fn date(year: i32, month: u8, day: u8) -> Moment fails { std.Malformed } {
+    let .Some(m) = std.time.Month.check(month) else { fail std.Malformed { at: 0 } }
+    let .Some(d) = std.time.Day.check(day) else { fail std.Malformed { at: 0 } }
+    Moment.from_date(std.time.date(year, m, d)?)
+}
+
+/// Reads `2027-01-05`, `2027-01-05T09:30` or `2027-01-05T09:30:15`, with a space allowed for the `T`.
+/// Fails on a time zone rather than ignoring it.
+pub fn parse(text: str) -> Moment fails { std.Malformed } {
+    if !text.is_ascii() || text.len() < 10 { fail std.Malformed { at: 0 } }
+    let start = Moment.from_date(std.time.parse_date(text[0..10])?)
+    if text.len() == 10 { return start }
+    if text.len() != 16 && text.len() != 19 { fail std.Malformed { at: 10 } }
+    if text.byte(10) != 'T' && text.byte(10) != ' ' { fail std.Malformed { at: 10 } }
+    let hour = two_digits(text, 11, 23)?
+    if text.byte(13) != ':' { fail std.Malformed { at: 13 } }
+    let minute = two_digits(text, 14, 59)?
+    let second = 0i64
+    if text.len() == 19 {
+        if text.byte(16) != ':' { fail std.Malformed { at: 16 } }
+        second = two_digits(text, 17, 59)?
+    }
+    start.add(hour * 3600 + minute * 60 + second, .Second)
+}
+
+priv fn two_digits(text: str, at: u64, most: i64) -> i64 fails { std.Malformed } {
+    let tens = text.byte(at).to_i64() - 48
+    let ones = text.byte(at + 1).to_i64() - 48
+    if tens < 0 || tens > 9 || ones < 0 || ones > 9 || tens * 10 + ones > most { fail std.Malformed { at } }
+    tens * 10 + ones
+}
+
+pub fn Moment.date(m: Moment) -> std.time.Date { m.at.date }
+
+pub fn Moment.weekday(m: Moment) -> std.time.Weekday { std.time.weekday(m.at.date) }
+
+pub fn Moment.is_weekend(m: Moment) -> bool { m.weekday() is .Sat | .Sun }
+
+/// `1` to `4`.
+pub fn Moment.quarter(m: Moment) -> u64 { (m.at.date.month.to_u64() - 1) / 3 + 1 }
+
+/// `1` for January 1.
+pub fn Moment.day_of_year(m: Moment) -> u64 {
+    (day_number(m) - day_number(m.start_of(.Year))).to_u64() + 1
+}
+
+/// The ISO 8601 week, `1` to `53`. Days near New Year can belong to a week of the year before or after.
+pub fn Moment.iso_week(m: Moment) -> u64 {
+    let thursday = m.start_of(.Week).add(3, .Day)
+    (thursday.day_of_year() - 1) / 7 + 1
+}
+
+/// Moves forward, or back when `n` is negative. Months, quarters and years keep the day where they
+/// can and otherwise use the last day of the month: January 31 plus one month is February 28 or 29.
+pub fn Moment.add(m: Moment, n: i64, unit: Unit) -> Moment {
+    match unit {
+        .Second => m.add_seconds(n),
+        .Minute => m.add_seconds(n * 60),
+        .Hour => m.add_seconds(n * 3600),
+        .Day => m.on(std.time.add_days(m.at.date, n)),
+        .Week => m.on(std.time.add_days(m.at.date, n * 7)),
+        .Month => m.on(std.time.add_months(m.at.date, n)),
+        .Quarter => m.on(std.time.add_months(m.at.date, n * 3)),
+        .Year => m.on(std.time.add_months(m.at.date, n * 12)),
+    }
+}
+
+/// Moves by days from Monday to Friday, or back when `n` is negative. Holidays are not skipped.
+pub fn Moment.add_weekdays(m: Moment, n: i64) -> Moment {
+    let step: i64 = if n < 0 { -1 } else { 1 }
+    let moved = m
+    let left = n
+    while left != 0 {
+        moved = moved.add(step, .Day)
+        if !moved.is_weekend() { left -= step }
+    }
+    moved
+}
+
+/// The first instant of the second, day, month or other unit that holds this moment.
+pub fn Moment.start_of(m: Moment, unit: Unit) -> Moment {
+    let day = m.at.date
+    let time = m.at.time
+    match unit {
+        .Second => Moment { at: std.time.DateTime { date: day, time: std.time.TimeOfDay { nano: 0, ..time } } },
+        .Minute => Moment { at: std.time.DateTime { date: day, time: std.time.TimeOfDay { second: 0, nano: 0, ..time } } },
+        .Hour => Moment { at: std.time.DateTime { date: day, time: std.time.TimeOfDay { minute: 0, second: 0, nano: 0, ..time } } },
+        .Day => Moment.from_date(day),
+        .Week => Moment.from_date(std.time.add_days(day, -days_since_monday(day))),
+        .Month => Moment.from_date(std.time.Date { day: 1, ..day }),
+        .Quarter => Moment.from_date(std.time.Date { month: std.time.Month(((m.quarter() - 1) * 3 + 1).to_u8()), day: 1, ..day }),
+        .Year => Moment.from_date(std.time.Date { month: 1, day: 1, ..day }),
+    }
+}
+
+/// The last nanosecond of the unit that holds this moment.
+pub fn Moment.end_of(m: Moment, unit: Unit) -> Moment {
+    let last = m.start_of(unit).add(1, unit).add(-1, .Second)
+    Moment { at: std.time.DateTime { date: last.at.date, time: std.time.TimeOfDay { nano: 999_999_999, ..last.at.time } } }
+}
+
+/// Whether both moments fall in the same day, month or other unit.
+pub fn Moment.is_same(m: Moment, other: Moment, unit: Unit) -> bool { m.start_of(unit) == other.start_of(unit) }
+
+/// The first `day` after this one, at the same time. On a Monday, the next Monday is a week away.
+pub fn Moment.next(m: Moment, day: std.time.Weekday) -> Moment {
+    let moved = m.add(1, .Day)
+    while moved.weekday() != day { moved = moved.add(1, .Day) }
+    moved
+}
+
+/// The last `day` before this one, at the same time. On a Monday, the previous Monday is a week ago.
+pub fn Moment.previous(m: Moment, day: std.time.Weekday) -> Moment { m.next(day).add(if m.weekday() == day { -2 } else { -1 }, .Week) }
+
+/// Whole units from this moment to `end`, negative when `end` is earlier. Part units are dropped, so
+/// from a birthday, `until(now, .Year)` is an age.
+pub fn Moment.until(m: Moment, end: Moment, unit: Unit) -> i64 {
+    if end < m { return -end.until(m, unit) }
+    match unit {
+        .Second => m.seconds_until(end),
+        .Minute => m.seconds_until(end) / 60,
+        .Hour => m.seconds_until(end) / 3600,
+        .Day => m.seconds_until(end) / 86_400,
+        .Week => m.seconds_until(end) / 604_800,
+        .Month => m.months_until(end),
+        .Quarter => m.months_until(end) / 3,
+        .Year => m.months_until(end) / 12,
+    }
+}
+
+/// This moment in words as seen from `now`, in its largest whole unit: `in 5 weeks`, `1 day ago` or
+/// `just now`.
+pub fn Moment.relative_to(m: Moment, now: Moment) -> str {
+    for unit in [Unit.Year, Unit.Month, Unit.Week, Unit.Day, Unit.Hour, Unit.Minute, Unit.Second] {
+        let n = now.until(m, unit)
+        if n == 0 { continue }
+        let count = if n < 0 { -n } else { n }
+        let name = unit_name(unit)
+        let words = if count == 1 { "1 $name" } else { "$count ${name}s" }
+        return if n < 0 { "$words ago" } else { "in $words" }
+    }
+    "just now"
+}
+
+/// This moment in words as seen from the current local time, such as `in 5 weeks`.
+pub fn Moment.from_now(m: Moment) -> str needs { std.sys.Clock } fails { std.sys.IoError } { m.relative_to(now()?) }
+
+/// Formats with `strftime` codes, such as `%A, %e %B %Y`. `std.time.push_civil` lists them all.
+pub fn Moment.format(m: Moment, pattern: str) -> str { std.time.format_civil(m.at, pattern) }
+
+priv fn unit_name(unit: Unit) -> str {
+    match unit {
+        .Second => "second",
+        .Minute => "minute",
+        .Hour => "hour",
+        .Day => "day",
+        .Week => "week",
+        .Month => "month",
+        .Quarter => "quarter",
+        .Year => "year",
+    }
+}
+
+priv fn day_number(m: Moment) -> i64 { std.time.days_from_civil(m.at.date) }
+
+priv fn days_since_monday(day: std.time.Date) -> i64 {
+    // 1970-01-01 was a Thursday.
+    std.i64.rem_floor(std.time.days_from_civil(day) + 3, 7)
+}
+
+priv fn second_of_day(m: Moment) -> i64 {
+    m.at.time.hour.to_i64() * 3600 + m.at.time.minute.to_i64() * 60 + m.at.time.second.to_i64()
+}
+
+priv fn Moment.on(m: Moment, date: std.time.Date) -> Moment { Moment { at: std.time.DateTime { date, time: m.at.time } } }
+
+priv fn Moment.add_seconds(m: Moment, n: i64) -> Moment {
+    let total = second_of_day(m) + n
+    let days = std.i64.div_floor(total, 86_400)
+    let second = total - days * 86_400
+    let time = std.time.TimeOfDay {
+        hour: std.time.Hour((second / 3600).to_u8()),
+        minute: std.time.Minute((second / 60 % 60).to_u8()),
+        second: std.time.Second((second % 60).to_u8()),
+        nano: m.at.time.nano,
+    }
+    Moment { at: std.time.DateTime { date: std.time.add_days(m.at.date, days), time } }
+}
+
+priv fn Moment.seconds_until(m: Moment, end: Moment) -> i64 {
+    let whole = (day_number(end) - day_number(m)) * 86_400 + second_of_day(end) - second_of_day(m)
+    if end.at.time.nano < m.at.time.nano { whole - 1 } else { whole }
+}
+
+priv fn Moment.months_until(m: Moment, end: Moment) -> i64 {
+    let a = m.at.date
+    let b = end.at.date
+    let months = (b.year.to_i64() - a.year.to_i64()) * 12 + b.month.to_i64() - a.month.to_i64()
+    if m.add(months, .Month) > end { months - 1 } else { months }
+}
