@@ -40,10 +40,13 @@ Compare moments with `<`, `==` and the other operators.
 | To do this | Write |
 |---|---|
 | Get the current time | `moon.now()?`, `moon.today()?`, `moon.now_utc()` |
-| Make one | `moon.date(2027, 1, 5)?`, `moon.parse("2027-01-05 09:30")?` |
+| Make one | `moon.date(2027, 1, 5)?`, `moon.datetime(2027, 1, 5, 9, 30, 0)?`, `moon.parse("2027-01-05 09:30")?` |
+| Read a part | `m.year()`, `m.month()`, `m.day()`, `m.hour()`, `m.minute()`, `m.second()` |
+| Set the time | `m.with_time(9, 30)?` |
 | Move | `m.add(3, .Day)`, `m.add(-1, .Year)`, `m.add_weekdays(5)` |
 | Find an edge | `m.start_of(.Week)`, `m.end_of(.Quarter)` |
 | Find a weekday | `m.next(.Fri)`, `m.previous(.Mon)` |
+| Get the ISO week | `m.iso_week()`, `m.iso_year()` |
 | Count whole units | `born.until(now, .Year)` |
 | Compare by unit | `a.is_same(b, .Month)` |
 | Say it in words | `m.from_now()?`, `m.relative_to(other)` |
@@ -51,6 +54,14 @@ Compare moments with `<`, `==` and the other operators.
 
 The units are `Second`, `Minute`, `Hour`, `Day`, `Week`, `Month`, `Quarter` and `Year`. Weeks start
 on Monday. Adding a month to January 31 gives the last day of February.
+
+An impossible date or time, or text that `parse` cannot read, fails with a `moon.Error` that says
+what is wrong:
+
+```blood
+let refused = try { moon.date(2027, 2, 30)?.format("%F") } catch { e => "$e" }
+// "February 2027 has no day 30"
+```
 
 Functions that read the clock say so with `needs { std.sys.Clock }`, so a test can provide its own.
 

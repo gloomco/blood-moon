@@ -4,7 +4,7 @@ namespace moon
 /// `2027-01-05T09:30:00`. It never changes: methods that move it return a new `Moment`.
 @derive(Copy, Eq, Ord, Hash)
 pub struct Moment {
-    pub at: std.time.DateTime
+    priv at: std.time.DateTime
 }
 
 impl Show for Moment {
@@ -30,12 +30,34 @@ pub fn Moment.from_date(date: std.time.Date) -> Moment {
     from_parts(date, std.time.TimeOfDay { hour: 0, minute: 0, second: 0, nano: 0 })
 }
 
-/// Midnight at the start of a day. Fails when the calendar has no such day, such as February 30.
-pub fn date(year: i32, month: u8, day: u8) -> Moment fails { std.Malformed } {
-    let .Some(m) = std.time.Month.check(month) else { fail std.Malformed { at: 0 } }
-    let .Some(d) = std.time.Day.check(day) else { fail std.Malformed { at: 0 } }
-    Moment.from_date(std.time.date(year, m, d)?)
+/// Midnight at the start of a day.
+pub fn date(year: i32, month: u8, day: u8) -> Moment fails { Error } {
+    if month < 1 || month > 12 { fail .InvalidMonth { month } }
+    if day < 1 || day > std.time.days_in_month(year, month) { fail .InvalidDay { year, month, day } }
+    Moment.from_date(std.time.Date { year, month, day: std.time.Day(day) })
 }
+
+/// Hours run from `0` to `23`.
+pub fn datetime(year: i32, month: u8, day: u8, hour: u8, minute: u8, second: u8) -> Moment fails { Error } {
+    from_parts(date(year, month, day)?.at.date, time_of_day(hour, minute, second)?)
+}
+
+/// The same day at `hour` and `minute`, with the seconds set to zero.
+pub fn Moment.with_time(m: Moment, hour: u8, minute: u8) -> Moment fails { Error } {
+    from_parts(m.at.date, time_of_day(hour, minute, 0)?)
+}
+
+pub fn Moment.year(m: Moment) -> i32 { m.at.date.year }
+
+pub fn Moment.month(m: Moment) -> u8 { m.at.date.month }
+
+pub fn Moment.day(m: Moment) -> u8 { m.at.date.day }
+
+pub fn Moment.hour(m: Moment) -> u8 { m.at.time.hour }
+
+pub fn Moment.minute(m: Moment) -> u8 { m.at.time.minute }
+
+pub fn Moment.second(m: Moment) -> u8 { m.at.time.second }
 
 pub fn Moment.date(m: Moment) -> std.time.Date { m.at.date }
 
@@ -44,17 +66,26 @@ pub fn Moment.weekday(m: Moment) -> std.time.Weekday { std.time.weekday(m.at.dat
 pub fn Moment.is_weekend(m: Moment) -> bool { m.weekday() is .Sat | .Sun }
 
 /// `1` to `4`.
-pub fn Moment.quarter(m: Moment) -> u64 { (m.at.date.month.to_u64() - 1) / 3 + 1 }
+pub fn Moment.quarter(m: Moment) -> u8 { (m.month() - 1) / 3 + 1 }
 
 /// `1` for January 1.
-pub fn Moment.day_of_year(m: Moment) -> u64 {
-    (day_number(m) - day_number(m.start_of(.Year))).to_u64() + 1
+pub fn Moment.day_of_year(m: Moment) -> u16 {
+    (day_number(m) - day_number(m.start_of(.Year))).to_u16() + 1
 }
 
-/// The ISO 8601 week, `1` to `53`. Days near New Year can belong to a week of the year before or after.
-pub fn Moment.iso_week(m: Moment) -> u64 {
-    let thursday = m.start_of(.Week).add(3, .Day)
-    (thursday.day_of_year() - 1) / 7 + 1
+/// The ISO 8601 week, `1` to `53`. Days near New Year can belong to a week of the year before or
+/// after, so show it with `iso_year`, not `year`.
+pub fn Moment.iso_week(m: Moment) -> u8 { ((iso_thursday(m).day_of_year() - 1) / 7 + 1).to_u8() }
+
+/// The year that `iso_week` counts in: January 1, 2027 is in week 53 of 2026.
+pub fn Moment.iso_year(m: Moment) -> i32 { iso_thursday(m).year() }
+
+// An ISO week belongs to the year that holds its Thursday.
+priv fn iso_thursday(m: Moment) -> Moment { m.start_of(.Week).add(3, .Day) }
+
+priv fn time_of_day(hour: u8, minute: u8, second: u8) -> std.time.TimeOfDay fails { Error } {
+    if hour > 23 || minute > 59 || second > 59 { fail .InvalidTime { hour, minute, second } }
+    std.time.TimeOfDay { hour, minute, second, nano: 0 }
 }
 
 priv fn from_parts(date: std.time.Date, time: std.time.TimeOfDay) -> Moment {

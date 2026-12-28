@@ -2,26 +2,35 @@ namespace moon
 
 /// Reads `2027-01-05`, `2027-01-05T09:30` or `2027-01-05T09:30:15`, with a space allowed for the `T`.
 /// Fails on a time zone rather than ignoring it.
-pub fn parse(text: str) -> Moment fails { std.Malformed } {
-    if !text.is_ascii() || text.len() < 10 { fail std.Malformed { at: 0 } }
-    let start = Moment.from_date(std.time.parse_date(text[0..10])?)
-    if text.len() == 10 { return start }
-    if text.len() != 16 && text.len() != 19 { fail std.Malformed { at: 10 } }
-    if text.byte(10) != 'T' && text.byte(10) != ' ' { fail std.Malformed { at: 10 } }
-    let hour = two_digits(text, 11, 23)?
-    if text.byte(13) != ':' { fail std.Malformed { at: 13 } }
-    let minute = two_digits(text, 14, 59)?
-    let second = 0i64
-    if text.len() == 19 {
-        if text.byte(16) != ':' { fail std.Malformed { at: 16 } }
-        second = two_digits(text, 17, 59)?
-    }
-    start.add(hour * 3600 + minute * 60 + second, .Second)
+pub fn parse(text: str) -> Moment fails { Error } {
+    let year = digits(text, 0, 4)?
+    expect(text, 4, '-')?
+    let month = digits(text, 5, 2)?.to_u8()
+    expect(text, 7, '-')?
+    let day = digits(text, 8, 2)?.to_u8()
+    if text.len() == 10 { return date(year, month, day)? }
+
+    if text.byte(10) != ' ' { expect(text, 10, 'T')? }
+    let hour = digits(text, 11, 2)?.to_u8()
+    expect(text, 13, ':')?
+    let minute = digits(text, 14, 2)?.to_u8()
+    if text.len() == 16 { return datetime(year, month, day, hour, minute, 0)? }
+
+    expect(text, 16, ':')?
+    let second = digits(text, 17, 2)?.to_u8()
+    if text.len() > 19 { fail .InvalidText { at: 19 } }
+    datetime(year, month, day, hour, minute, second)?
 }
 
-priv fn two_digits(text: str, at: u64, most: i64) -> i64 fails { std.Malformed } {
-    let tens = text.byte(at).to_i64() - 48
-    let ones = text.byte(at + 1).to_i64() - 48
-    if tens < 0 || tens > 9 || ones < 0 || ones > 9 || tens * 10 + ones > most { fail std.Malformed { at } }
-    tens * 10 + ones
+priv fn expect(text: str, at: u64, wanted: u8) fails { Error } {
+    if at >= text.len() || text.byte(at) != wanted { fail .InvalidText { at } }
+}
+
+priv fn digits(text: str, from: u64, count: u64) -> i32 fails { Error } {
+    let value = 0
+    for at in from..from + count {
+        if at >= text.len() || text.byte(at) < '0' || text.byte(at) > '9' { fail .InvalidText { at } }
+        value = value * 10 + (text.byte(at) - '0').to_i32()
+    }
+    value
 }

@@ -1,0 +1,22 @@
+namespace moon
+
+/// Why a date or time was refused. Shown as a sentence, such as `February 2027 has no day 30`.
+@derive(Copy, Eq)
+pub enum Error {
+    InvalidMonth { month: u8 }
+    InvalidDay { year: i32, month: std.time.Month, day: u8 }
+    InvalidTime { hour: u8, minute: u8, second: u8 }
+    /// `at` is the first byte that does not fit, or the length of the text when it ends too soon.
+    InvalidText { at: u64 }
+}
+
+impl Show for Error {
+    fn show(e: Error, mut out: str) {
+        out.push(match e {
+            .InvalidMonth { month } => "month $month is not between 1 and 12",
+            .InvalidDay { year, month, day } => "${std.time.month_long(month)} $year has no day $day",
+            .InvalidTime { hour, minute, second } => "hour $hour, minute $minute, second $second is not a time of day",
+            .InvalidText { at } => "text does not look like 2027-01-05T09:30:15 from byte $at",
+        })
+    }
+}

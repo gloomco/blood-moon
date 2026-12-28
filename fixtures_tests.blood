@@ -14,3 +14,10 @@ layer LateEvening: std.sys.Clock {
     fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 7200 }
     fn sleep(_d: std.time.Duration) { () }
 }
+
+priv fn refusal(result: Result<Moment, Error>) -> str {
+    match result {
+        .Ok(m) => "accepted as $m",
+        .Err(e) => "$e",
+    }
+}

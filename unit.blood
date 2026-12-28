@@ -15,7 +15,7 @@ pub fn Moment.start_of(m: Moment, unit: Unit) -> Moment {
         .Day => Moment.from_date(day),
         .Week => Moment.from_date(std.time.add_days(day, -days_since_monday(day))),
         .Month => Moment.from_date(std.time.Date { day: 1, ..day }),
-        .Quarter => Moment.from_date(std.time.Date { month: std.time.Month(((m.quarter() - 1) * 3 + 1).to_u8()), day: 1, ..day }),
+        .Quarter => Moment.from_date(std.time.Date { month: std.time.Month((m.quarter() - 1) * 3 + 1), day: 1, ..day }),
         .Year => Moment.from_date(std.time.Date { month: 1, day: 1, ..day }),
     }
 }

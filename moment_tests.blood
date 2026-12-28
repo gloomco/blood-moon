@@ -1,15 +1,26 @@
 namespace moon
 
-test "a date the calendar does not have is refused" {
-    assert date(2028, 2, 29)? == parse("2028-02-29")?
-    for (month, day) in [(2u8, 29u8), (13u8, 1u8), (0u8, 1u8), (4u8, 31u8), (1u8, 0u8)] {
-        assert (try { let _ = date(2027, month, day)?; false } catch { std.Malformed { .. } => true })
-    }
+test "a date and time is made from its parts, and its time can be replaced" {
+    let m = datetime(2027, 1, 5, 9, 30, 15)?
+    assert "$m" == "2027-01-05T09:30:15"
+    assert "${m.with_time(23, 59)?}" == "2027-01-05T23:59:00"
+}
+
+test "impossible dates and times say what is wrong" {
+    assert refusal(try date(2027, 13, 1)) == "month 13 is not between 1 and 12"
+    assert refusal(try date(2027, 0, 1)) == "month 0 is not between 1 and 12"
+    assert refusal(try date(2027, 2, 29)) == "February 2027 has no day 29"
+    assert refusal(try date(2027, 1, 0)) == "January 2027 has no day 0"
+    let midnight = date(2027, 1, 5)?
+    assert refusal(try midnight.with_time(24, 0)) == "hour 24, minute 0, second 0 is not a time of day"
+    assert refusal(try midnight.with_time(9, 60)) == "hour 9, minute 60, second 0 is not a time of day"
+    assert refusal(try datetime(2027, 1, 5, 9, 30, 60)) == "hour 9, minute 30, second 60 is not a time of day"
 }
 
 test "ISO weeks near New Year belong to the year of their Thursday" {
-    let weeks = [date(2027, 1, 1)?.iso_week(), date(2027, 1, 4)?.iso_week(), date(2024, 12, 30)?.iso_week(), date(2020, 12, 31)?.iso_week()]
-    assert weeks == [53, 1, 1, 53]
+    let days = [date(2027, 1, 1)?, date(2027, 1, 4)?, date(2024, 12, 30)?, date(2020, 12, 31)?]
+    assert [day.iso_week() for day in days] == [53, 1, 1, 53]
+    assert [day.iso_year() for day in days] == [2026, 2027, 2025, 2020]
 }
 
 test "calendar facts" {
