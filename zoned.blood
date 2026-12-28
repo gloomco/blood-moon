@@ -1,0 +1,55 @@
+namespace moon
+
+/// Loads a zone such as `America/New_York` from this computer's time zone files. Load it once and
+/// reuse it.
+pub fn zone(name: str) -> time.TimeZone needs { std.sys.Fs } fails { Error, std.sys.IoError } {
+    try { time.load_system(name)? } catch {
+        time.TzError { .. } => fail .UnknownZone { name: name.clone() },
+        std.sys.IoError { kind: .NotFound | .IsDir | .NotDir, .. } => fail .UnknownZone { name: name.clone() },
+        _ => ?,
+    }
+}
+
+/// An instant as seen in a time zone. It borrows the zone, so it cannot outlive it.
+@derive(Copy)
+pub struct Zoned {
+    priv utc: Moment
+    priv zone: view time.TimeZone
+}
+
+/// The instant when clocks in `zone` show this moment. A time skipped when clocks go forward moves
+/// later by the skipped amount, and a time that happens twice means the first.
+pub fn Moment.in_zone(m: Moment, zone: time.TimeZone) -> Zoned {
+    let info = match zone.resolve_civil(m.at) {
+        .Unique(only) => only,
+        .Ambiguous { earlier, .. } => earlier,
+        .Gap { before, .. } => before,
+    }
+    Zoned { utc: m.add(-info.offset_secs.to_i64(), .Second), zone }
+}
+
+/// Like `in_zone`, but fails when the time is skipped or happens twice.
+pub fn Moment.in_zone_strict(m: Moment, zone: time.TimeZone) -> Zoned fails { Error } {
+    match zone.resolve_civil(m.at) {
+        .Unique(_) => m.in_zone(zone),
+        .Ambiguous { .. } => fail .RepeatedTime { moment: m },
+        .Gap { .. } => fail .SkippedTime { moment: m },
+    }
+}
+
+/// This moment read as UTC and shown in `zone`, so use it on `now_utc` rather than `now`.
+pub fn Moment.to_zone(m: Moment, zone: time.TimeZone) -> Zoned { Zoned { utc: m, zone } }
+
+/// The same instant in another zone.
+pub fn Zoned.to_zone(z: Zoned, zone: time.TimeZone) -> Zoned { Zoned { utc: z.utc, zone } }
+
+/// The date and time that clocks in the zone show.
+pub fn Zoned.moment(z: Zoned) -> Moment {
+    let info = z.zone.offset_at(day_number(z.utc) * 86_400 + second_of_day(z.utc))
+    z.utc.add(info.offset_secs.to_i64(), .Second)
+}
+
+/// Fails outside the same range as `Moment.timestamp`.
+pub fn Zoned.timestamp(z: Zoned) -> std.time.Timestamp fails { Error } { z.utc.timestamp()? }
+
+pub fn Zoned.format(z: Zoned, pattern: str) -> str { z.moment().format(pattern) }

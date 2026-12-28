@@ -1,5 +1,6 @@
 Package {
     name: "moon"
     version: "0.0.0"
-    caps: []
+    caps: [.Fs]
+    deps: [Dep { name: "time", source: .Blood, caps: [.Fs] }]
 }

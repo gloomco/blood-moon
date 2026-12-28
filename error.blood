@@ -1,7 +1,7 @@
 namespace moon
 
-/// Why a date or time was refused. Shown as a sentence, such as `February 2027 has no day 30`.
-@derive(Copy, Eq)
+/// Why a date, time or zone was refused. Shown as a sentence such as `February 2027 has no day 30`.
+@derive(Eq)
 pub enum Error {
     InvalidMonth { month: u8 }
     InvalidDay { year: i32, month: std.time.Month, day: u8 }
@@ -11,6 +11,9 @@ pub enum Error {
     /// `at` is where the offset starts, or the length of the text when it has none.
     InvalidOffset { at: u64 }
     InvalidTimestamp { moment: Moment }
+    UnknownZone { name: str }
+    SkippedTime { moment: Moment }
+    RepeatedTime { moment: Moment }
 }
 
 impl Show for Error {
@@ -22,6 +25,9 @@ impl Show for Error {
             .InvalidText { at } => "text does not look like 2027-01-05T09:30:15.250 from byte $at",
             .InvalidOffset { at } => "text needs a valid offset at byte $at, such as Z or -05:00",
             .InvalidTimestamp { moment } => "$moment is outside the timestamp range, 1677-09-21T00:12:43 to 2262-04-11T23:47:16",
+            .UnknownZone { name } => "no usable time zone is called $name on this computer",
+            .SkippedTime { moment } => "$moment is skipped when clocks go forward",
+            .RepeatedTime { moment } => "$moment happens twice when clocks go back",
         })
     }
 }

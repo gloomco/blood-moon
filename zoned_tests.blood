@@ -1,0 +1,45 @@
+namespace moon
+
+test "the same instant shows each zone's own clock time" {
+    provide { std.sys.Host } {
+        let new_york = zone("America/New_York")?
+        let london = zone("Europe/London")?
+        let call = parse("2027-07-05T23:30:15.25")?.in_zone(new_york)
+        assert call.moment() == parse("2027-07-05T23:30:15.25")?
+        let utc = parse_utc("2027-07-05T23:30:15.25-04:00")?
+        assert call.timestamp()? == utc.timestamp()?
+        assert utc.to_zone(new_york).moment() == call.moment()
+        // In July, London is an hour ahead of UTC, so showing UTC by mistake fails here.
+        assert call.to_zone(london).format("%F %T") == "2027-07-06 04:30:15"
+    }
+}
+
+test "a skipped time moves later and a repeated time means the first" {
+    provide { std.sys.Host } {
+        let new_york = zone("America/New_York")?
+        assert parse("2027-03-14T02:30")?.in_zone(new_york).moment() == parse("2027-03-14T03:30")?
+        let first = parse("2027-11-07T01:30")?.in_zone(new_york)
+        assert first.timestamp()? == parse_utc("2027-11-07T01:30-04:00")?.timestamp()?
+    }
+}
+
+test "strict refuses skipped and repeated times" {
+    provide { std.sys.Host } {
+        let new_york = zone("America/New_York")?
+        assert refusal(try { parse("2027-03-14T02:30")?.in_zone_strict(new_york)?.moment() }) == "2027-03-14T02:30:00 is skipped when clocks go forward"
+        assert refusal(try { parse("2027-11-07T01:30")?.in_zone_strict(new_york)?.moment() }) == "2027-11-07T01:30:00 happens twice when clocks go back"
+        assert parse("2027-03-14T03:00")?.in_zone_strict(new_york)?.moment() == parse("2027-03-14T03:00")?
+    }
+}
+
+test "a name that is not a zone is refused by name" {
+    provide { std.sys.Host } {
+        for name in ["America/New_Yrok", "America", "UTC/x", "zone.tab", "../passwd"] {
+            let refused = try {
+                let _ = zone(name)?
+                "nothing"
+            } catch { Error.UnknownZone { name: given } => given, _ => ? }
+            assert refused == name
+        }
+    }
+}

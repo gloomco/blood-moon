@@ -90,9 +90,39 @@ let refused = try { moon.date(2027, 2, 30)?.format("%F") } catch { e => "$e" }
 
 Functions that read the clock say so with `needs { std.sys.Clock }`, so a test can provide its own.
 
+## Time zones
+
+Load a zone once, then use it for as many times as you like:
+
+```blood
+let new_york = moon.zone("America/New_York")?
+let london = moon.zone("Europe/London")?
+
+let call = moon.parse("2027-01-05T09:00")?.in_zone(new_york)
+call.to_zone(london).format("%F %T")    // "2027-01-05 14:00:00"
+```
+
+`in_zone` says which zone a clock time belongs to, and gives a `Zoned`. `to_zone` shows the same
+instant somewhere else. Read the parts through `call.moment()`, and get the instant with
+`call.timestamp()?`.
+
+`to_zone` also works on a `Moment` in UTC, so this shows the time in New York now:
+
+```blood
+moon.now_utc().to_zone(new_york).format("%F %T")
+```
+
+When clocks go forward, some times are skipped: `in_zone` moves them later by the skipped
+amount, so 02:30 in New York becomes 03:30. When clocks go back, some times happen twice, and it
+uses the first. `in_zone_strict` fails for both.
+
+A `Zoned` borrows its zone, so the zone has to stay in scope for as long as you use it.
+
 ## Limits
 
-- No named time zones. `parse` refuses text with a `Z` or an offset; use `parse_utc` for that.
+- `add`, `start_of` and other date math work on a `Moment`, not yet on a `Zoned`.
+- Zones come from `/usr/share/zoneinfo`, which Windows and some small containers do not have.
+- `parse` refuses text with a `Z` or an offset; use `parse_utc` for that.
 - Words and names are in English only.
 
 ## License
