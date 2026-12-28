@@ -30,6 +30,13 @@ grants: [Grant { via: ["moon", "time"], caps: [.Fs] }]
 If your package has its own `caps`, it needs `.Clock` and `.Fs` too. In a workspace, the grant goes
 in `workspace.blood`.
 
+[`examples/meeting`](examples/meeting/main.blood) is a small program that shows a weekly meeting in
+several time zones. From a copy of this repository, run:
+
+```sh
+blood run meeting.main -- 2027-03-02T09:00 America/New_York Europe/London Asia/Tokyo
+```
+
 ## Dates
 
 A `Moment` is a date and time without a time zone. Its methods are fluent: each one that moves it
@@ -141,12 +148,18 @@ saturday.add(24, .Hour).format("%F %T")    // "2027-03-14 10:00:00"
 Comparing with `<` and `==` compares instants, so 09:00 in New York equals 14:00 in London when they
 are the same instant.
 
-A `Zoned` borrows its zone, so the zone has to stay in scope for as long as you use it.
+A `Zoned` borrows its zone, so the zone has to stay in scope for as long as you use it. To name a
+zone's type, for example to keep several in a list, write `Vec<time.TimeZone>`.
 
 ## Limits
 
 - `Zoned` has no `next`, `every` or other methods beyond those above. Use them on
   `call.moment()`, then call `in_zone` again.
+- `now()` and `now_utc()` both give a `Moment`, which does not record which one it came from.
+  Comparing the two can be hours out.
+- In ordinary years, someone born on February 29 turns a year older on February 28.
+- On a few dates when clocks changed around midnight, `start_of(.Day)` or `end_of(.Day)` on a
+  `Zoned` is wrong. The most recent was in Newfoundland in November 2010.
 - Zones come from `/usr/share/zoneinfo`, which Windows and some small containers do not have.
 - `parse` refuses text with a `Z` or an offset; use `parse_utc` for that.
 - Words and names are in English only.
