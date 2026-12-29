@@ -10,8 +10,8 @@ pub fn zone(name: str) -> time.TimeZone needs { std.sys.Fs } fails { Error, std.
     }
 }
 
-/// An instant as seen in a time zone. It borrows the zone, so it cannot outlive it. Comparing two
-/// compares the instants, whatever their zones.
+/// An instant as seen in a time zone, shown as `2027-01-05T09:30:00-05:00`. It borrows the zone, so
+/// it cannot outlive it. Comparing two compares the instants, whatever their zones.
 @derive(Copy)
 pub struct Zoned {
     priv utc: Moment
@@ -25,6 +25,18 @@ impl Eq for Zoned {
 impl Ord for Zoned {
     fn cmp(a: Zoned, b: Zoned) -> Ordering { a.utc.cmp(b.utc) }
     fn unordered(_z: Zoned) -> bool { false }
+}
+
+impl Show for Zoned {
+    fn show(z: Zoned, mut out: str) {
+        // Within hours of the supported range's edges the local time may not exist, so show UTC.
+        let (shown, offset) = match try z.moment() {
+            .Ok(local) => (local, z.offset()),
+            .Err(_) => (z.utc, 0i64),
+        }
+        shown.show(mut out)
+        push_offset(offset, mut out)
+    }
 }
 
 /// The instant when clocks in `zone` show this moment. A time skipped when clocks go forward moves
@@ -61,6 +73,39 @@ pub fn Zoned.to_zone(move z: Zoned, zone: time.TimeZone) -> Zoned { Zoned { utc:
 /// The date and time that clocks in the zone show.
 pub fn Zoned.moment(z: Zoned) -> Moment fails { Error } { z.utc.add(z.offset(), .Second)? }
 
+pub fn Zoned.year(z: Zoned) -> i32 fails { Error } { z.moment()?.year() }
+
+pub fn Zoned.month(z: Zoned) -> u8 fails { Error } { z.moment()?.month() }
+
+pub fn Zoned.day(z: Zoned) -> u8 fails { Error } { z.moment()?.day() }
+
+pub fn Zoned.hour(z: Zoned) -> u8 fails { Error } { z.moment()?.hour() }
+
+pub fn Zoned.minute(z: Zoned) -> u8 fails { Error } { z.moment()?.minute() }
+
+pub fn Zoned.second(z: Zoned) -> u8 fails { Error } { z.moment()?.second() }
+
+/// The part of a second, from `0` to `999_999_999`.
+pub fn Zoned.nanosecond(z: Zoned) -> u32 fails { Error } { z.moment()?.nanosecond() }
+
+pub fn Zoned.date(z: Zoned) -> std.time.Date fails { Error } { z.moment()?.date() }
+
+pub fn Zoned.weekday(z: Zoned) -> std.time.Weekday fails { Error } { z.moment()?.weekday() }
+
+pub fn Zoned.is_weekend(z: Zoned) -> bool fails { Error } { z.moment()?.is_weekend() }
+
+/// `1` to `4`.
+pub fn Zoned.quarter(z: Zoned) -> u8 fails { Error } { z.moment()?.quarter() }
+
+/// `1` for January 1.
+pub fn Zoned.day_of_year(z: Zoned) -> u16 fails { Error } { z.moment()?.day_of_year() }
+
+/// Like `Moment.iso_week`.
+pub fn Zoned.iso_week(z: Zoned) -> u8 fails { Error } { z.moment()?.iso_week()? }
+
+/// Like `Moment.iso_year`.
+pub fn Zoned.iso_year(z: Zoned) -> i32 fails { Error } { z.moment()?.iso_year()? }
+
 pub fn Zoned.format(z: Zoned, pattern: str) -> str fails { Error } { z.moment()?.format(pattern) }
 
 /// Hours and shorter count real time. Days and longer keep the clock time, as `in_zone` reads it,
@@ -71,6 +116,23 @@ pub fn Zoned.add(move z: Zoned, n: i64, unit: Unit) -> Zoned fails { Error } {
     // `in_zone` would turn the second of two repeated times into the first.
     if n == 0 { return z }
     z.moment()?.add(n, unit)?.in_zone(z.zone)?
+}
+
+/// Like `Moment.add_weekdays`, on this zone's clocks. Clock changes are handled as in `in_zone`.
+pub fn Zoned.add_weekdays(move z: Zoned, n: i64) -> Zoned fails { Error } {
+    // As in `add`, keep the second of two repeated times.
+    if n == 0 { return z }
+    z.moment()?.add_weekdays(n)?.in_zone(z.zone)?
+}
+
+/// Like `Moment.next`, on this zone's clocks. Clock changes are handled as in `in_zone`.
+pub fn Zoned.next(move z: Zoned, day: std.time.Weekday) -> Zoned fails { Error } {
+    z.moment()?.next(day)?.in_zone(z.zone)?
+}
+
+/// Like `Moment.previous`, on this zone's clocks. Clock changes are handled as in `in_zone`.
+pub fn Zoned.previous(move z: Zoned, day: std.time.Weekday) -> Zoned fails { Error } {
+    z.moment()?.previous(day)?.in_zone(z.zone)?
 }
 
 /// Like `Moment.with_time`, on this zone's clocks. Clock changes are handled as in `in_zone`.
@@ -124,6 +186,28 @@ pub fn Zoned.until(z: Zoned, end: Zoned, unit: Unit) -> i64 fails { Error } {
     if after <= end { n + 1 } else { n }
 }
 
+/// Whether both instants fall in the same day, month or other unit on the clocks of `z`'s zone, not
+/// `other`'s. Clock changes split hours, as in `start_of`.
+pub fn Zoned.is_same(z: Zoned, other: Zoned, unit: Unit) -> bool fails { Error } {
+    z.start_of(unit)? == other.to_zone(z.zone).start_of(unit)?
+}
+
+/// Whether this instant falls from `start` to `end`, including both.
+pub fn Zoned.is_between(z: Zoned, start: Zoned, end: Zoned) -> bool { start <= z && z <= end }
+
+/// Like `Moment.relative_to`, counting units as `until` does, on the clocks of `z`'s zone.
+pub fn Zoned.relative_to(z: Zoned, now: Zoned) -> str fails { Error } {
+    let local_now = now.to_zone(z.zone)
+    for unit in LARGEST_FIRST {
+        let n = local_now.until(z, unit)?
+        if n != 0 { return relative_words(n, unit) }
+    }
+    "just now"
+}
+
+/// This instant in words as seen from the current time, such as `in 5 weeks`.
+pub fn Zoned.from_now(z: Zoned) -> str needs { std.sys.Clock } fails { Error } { z.relative_to(now_in(z.zone))? }
+
 priv fn is_real_time(unit: Unit) -> bool { unit is .Second | .Minute | .Hour }
 
 // Midnight can repeat. The old day ends at the second one only if clocks went back past midnight.
@@ -141,6 +225,16 @@ priv fn previous_day_end(midnight: Moment, zone: time.TimeZone) -> Zoned fails {
 priv fn Zoned.offset(z: Zoned) -> i64 {
     z.zone.offset_at(day_number(z.utc) * 86_400 + second_of_day(z.utc)).offset_secs.to_i64()
 }
+
+// Some zones once had offsets with seconds, such as -04:56:02.
+priv fn push_offset(offset: i64, mut out: str) {
+    let size = if offset < 0 { -offset } else { offset }
+    let sign = if offset < 0 { "-" } else { "+" }
+    out.push("$sign${two_digits(size / 3600)}:${two_digits(size / 60 % 60)}")
+    if size % 60 != 0 { out.push(":${two_digits(size % 60)}") }
+}
+
+priv fn two_digits(n: i64) -> str { if n < 10 { "0$n" } else { "$n" } }
 
 // The instant clocks change, when they do so once after `from` and by `to`.
 priv fn change_between(move from: Zoned, to: Zoned) -> Zoned fails { Error } {

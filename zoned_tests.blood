@@ -173,3 +173,87 @@ test "a zone's last day ends at the last supported instant" {
     assert utc.until(utc, .Day)? == 0
     assert utc.until(utc.add(1, .Hour)?, .Day)? == 0
 }
+
+test "parts are read from the zone's own clocks" {
+    let behind = time.TimeZone.fixed(-5400, "BEHIND")
+    // January 1, 2028 in UTC is still Friday, December 31, 2027 here.
+    let z = parse_offset("2028-01-01T00:30:15.25Z", behind)?
+    assert z.date()? == date(2027, 12, 31)?.date()
+    assert z.year()? == 2027 && z.month()? == 12 && z.day()? == 31
+    assert z.hour()? == 23 && z.minute()? == 0 && z.second()? == 15 && z.nanosecond()? == 250_000_000
+    assert z.weekday()? is .Fri && !z.is_weekend()?
+    assert z.quarter()? == 4 && z.day_of_year()? == 365
+    // Monday, January 4, 2027 starts week 1 in UTC, but here it is still Sunday.
+    let sunday = parse_offset("2027-01-04T00:30Z", behind)?
+    assert sunday.iso_week()? == 53 && sunday.iso_year()? == 2026
+}
+
+test "weekday moves keep the clock time across a clock change" {
+    provide { std.sys.Host } {
+        let new_york = zone("America/New_York")?
+        let friday = parse("2027-03-12T09:00")?.in_zone(new_york)?
+        let monday = parse("2027-03-15T09:00")?.in_zone(new_york)?
+        assert friday.next(.Mon)? == monday && friday.add_weekdays(1)? == monday
+        assert monday.previous(.Fri)? == friday && monday.add_weekdays(-1)? == friday
+        let second = parse_offset("2027-11-07T01:30-05:00", new_york)?
+        assert second.add_weekdays(0)? == second
+    }
+}
+
+test "is_same compares units on the first zone's clocks" {
+    provide { std.sys.Host } {
+        let new_york = zone("America/New_York")?
+        let evening = parse("2027-01-05T20:00")?.in_zone(new_york)?
+        let morning = parse("2027-01-05T09:00")?.in_zone(new_york)?.to_zone(zone("Asia/Tokyo")?)
+        assert evening.is_same(morning, .Day)?
+        assert !morning.is_same(evening, .Day)?
+        let first = parse_offset("2027-11-07T01:30-04:00", new_york)?
+        let second = first.add(1, .Hour)?
+        assert first.is_same(second, .Day)? && !first.is_same(second, .Hour)?
+    }
+}
+
+test "between compares instants and includes both ends" {
+    let utc = time.TimeZone.utc()
+    let ahead = time.TimeZone.fixed(3600, "AHEAD")
+    let start = parse("2027-01-05T09:00")?.in_zone(utc)?
+    let end = start.add(1, .Hour)?
+    assert start.to_zone(ahead).is_between(start, end) && end.to_zone(ahead).is_between(start, end)
+    assert !start.add(-1, .Second)?.is_between(start, end) && !end.add(1, .Second)?.is_between(start, end)
+}
+
+test "relative words count days on the zone's clocks" {
+    provide { std.sys.Host } {
+        let new_york = zone("America/New_York")?
+        let saturday = parse("2027-03-13T09:00")?.in_zone(new_york)?
+        // Clocks go forward overnight, so this day is 23 hours long.
+        let sunday = parse("2027-03-14T09:00")?.in_zone(new_york)?
+        let utc = time.TimeZone.utc()
+        assert sunday.relative_to(saturday.to_zone(utc))? == "in 1 day"
+        assert sunday.to_zone(utc).relative_to(saturday)? == "in 23 hours"
+        assert saturday.relative_to(saturday)? == "just now"
+    }
+}
+
+test "from_now counts from the current instant" {
+    provide { LateEvening } {
+        let behind = time.TimeZone.fixed(-3600, "BEHIND")
+        assert parse_offset("2027-01-06T00:30Z", behind)?.from_now()? == "in 2 hours"
+    }
+}
+
+test "a zoned time is shown with its offset" {
+    let instant = parse_offset("2027-01-05T12:00Z")?
+    for (seconds, shown) in [
+        (0i32, "2027-01-05T12:00:00+00:00"),
+        (20_700, "2027-01-05T17:45:00+05:45"),
+        (-12_600, "2027-01-05T08:30:00-03:30"),
+        (-17_762, "2027-01-05T07:03:58-04:56:02"),
+    ] {
+        let zone = time.TimeZone.fixed(seconds, "TEST")
+        assert "${instant.to_zone(zone)}" == shown
+    }
+    let last = Moment.from_date(std.time.civil_from_days(std.time.CIVIL_MAX_DAY)).add(86_399, .Second)?
+    let ahead = time.TimeZone.fixed(3600, "AHEAD")
+    assert "${last.in_zone(time.TimeZone.utc())?.to_zone(ahead)}" == "$last+00:00"
+}

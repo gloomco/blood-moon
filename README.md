@@ -111,7 +111,18 @@ call.to_zone(london).format("%F %T")?    // "2027-01-05 14:00:00"
 ```
 
 `in_zone` says which zone a clock time belongs to, and gives a `Zoned`. `to_zone` shows the same
-instant somewhere else. Read the parts through `call.moment()?`.
+instant somewhere else.
+
+A `Zoned` has the methods of a `Moment` except `every`, and they use its zone's clocks:
+
+```blood
+call.weekday()?                            // .Tue
+call.next(.Fri)?.format("%F %T")?          // "2027-01-08 09:00:00"
+call.is_same(call.to_zone(london), .Day)?  // true
+"$call"                                    // "2027-01-05T09:00:00-05:00"
+```
+
+Almost all of them need `?`, because the local time can fall outside the supported range.
 
 These give a `Zoned` directly:
 
@@ -137,8 +148,8 @@ When clocks go forward, some times are skipped: `in_zone` moves them later by th
 amount, so 02:30 in New York becomes 03:30. When clocks go back, some times happen twice, and it
 uses the first. `in_zone_strict` fails for both.
 
-`add`, `start_of`, `end_of` and `until` work on a `Zoned` too. Days and longer keep the clock time,
-while hours and shorter count real time. The two differ when clocks change:
+In a zone, days and longer keep the clock time, while hours and shorter count real time. The two
+differ when clocks change:
 
 ```blood
 // New York's clocks go forward early on March 14, 2027.
@@ -147,7 +158,8 @@ saturday.add(1, .Day)?.format("%F %T")?      // "2027-03-14 09:00:00"
 saturday.add(24, .Hour)?.format("%F %T")?    // "2027-03-14 10:00:00"
 ```
 
-`with_time` works on a `Zoned` too, and treats skipped and repeated times as `in_zone` does.
+`with_time`, `next`, `previous` and `add_weekdays` treat skipped and repeated times as
+`in_zone` does.
 
 Comparing with `<` and `==` compares instants, so 09:00 in New York equals 14:00 in London when they
 are the same instant.
@@ -158,8 +170,8 @@ To name a zone's type, for example to keep several in a list, write `Vec<time.Ti
 
 ## Limits
 
-- `Zoned` has no `next`, `every` or other methods beyond those above. Use them on
-  `call.moment()?`, then call `in_zone(...)?` again.
+- `Zoned` has no `every`. Use it on `call.moment()?`, then call `in_zone(...)?` on each step.
+- A few Pacific zones once skipped a whole day. A move that lands on one goes to the day after.
 - In ordinary years, someone born on February 29 turns a year older on February 28.
 - Zones come from `/usr/share/zoneinfo`, which Windows and some small containers do not have.
 - `parse` refuses text with a `Z` or an offset; use `parse_offset` for that.

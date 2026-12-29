@@ -6,16 +6,21 @@ pub fn Moment.format(m: Moment, pattern: str) -> str { std.time.format_civil(m.a
 /// This moment in words as seen from `now`, in its largest whole unit: `in 5 weeks`, `1 day ago` or
 /// `just now`.
 pub fn Moment.relative_to(m: Moment, now: Moment) -> str {
-    for unit in [Unit.Year, Unit.Month, Unit.Week, Unit.Day, Unit.Hour, Unit.Minute, Unit.Second] {
+    for unit in LARGEST_FIRST {
         let n = now.until(m, unit)
-        if n == 0 { continue }
-        let count = if n < 0 { -n } else { n }
-        let name = unit_name(unit)
-        let words = if count == 1 { "1 $name" } else { "$count ${name}s" }
-        return if n < 0 { "$words ago" } else { "in $words" }
+        if n != 0 { return relative_words(n, unit) }
     }
     "just now"
 }
 
 /// This moment in words as seen from the current local time, such as `in 5 weeks`.
 pub fn Moment.from_now(m: Moment) -> str needs { std.sys.Clock } fails { std.sys.IoError } { m.relative_to(now()?) }
+
+const LARGEST_FIRST: [Unit; 7] = [.Year, .Month, .Week, .Day, .Hour, .Minute, .Second]
+
+priv fn relative_words(n: i64, unit: Unit) -> str {
+    let count = if n < 0 { -n } else { n }
+    let name = unit_name(unit)
+    let words = if count == 1 { "1 $name" } else { "$count ${name}s" }
+    if n < 0 { "$words ago" } else { "in $words" }
+}
