@@ -26,6 +26,9 @@ All notable changes to moon are documented here.
     Both take an optional zone, which is UTC when left out.
   - `now_utc`, `Moment.to_zone` and `Moment.timestamp` are gone. Use `now_in(zone)`, or `in_zone`
     first to say which zone a `Moment` is in.
+- **Breaking:** `relative_to` and `from_now` say `just now` for anything under a minute away, and
+  `tomorrow`, `yesterday`, `next week` or `last week` for one whole day or week away when the
+  calendar agrees, instead of `in 1 day` and so on.
 
 ### Fixed
 

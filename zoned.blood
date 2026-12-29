@@ -200,7 +200,7 @@ pub fn Zoned.relative_to(z: Zoned, now: Zoned) -> str fails { Error } {
     let local_now = now.to_zone(z.zone)
     for unit in LARGEST_FIRST {
         let n = local_now.until(z, unit)?
-        if n != 0 { return relative_words(n, unit) }
+        if n != 0 { return relative_words(n, unit, z.moment()?, local_now.moment()?) }
     }
     "just now"
 }

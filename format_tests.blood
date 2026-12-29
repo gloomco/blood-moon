@@ -3,10 +3,30 @@ namespace moon
 test "relative words use the largest whole unit" {
     let now = parse("2027-01-05T09:30")?
     assert now.relative_to(now) == "just now"
-    assert now.add(1, .Second)?.relative_to(now) == "in 1 second"
+    assert now.add(59, .Second)?.relative_to(now) == "just now"
+    assert now.add(-60, .Second)?.relative_to(now) == "1 minute ago"
     assert now.add(-90, .Minute)?.relative_to(now) == "1 hour ago"
     assert now.add(20, .Day)?.relative_to(now) == "in 2 weeks"
     assert now.add(-13, .Month)?.relative_to(now) == "1 year ago"
+}
+
+test "one day or week away is named only when the calendar agrees" {
+    // A Monday.
+    let now = parse("2027-01-04T20:00")?
+    for (text, words) in [
+        ("2027-01-05T09:00", "in 13 hours"),
+        ("2027-01-05T20:00", "tomorrow"),
+        ("2027-01-06T10:00", "in 1 day"),
+        ("2027-01-03T20:00", "yesterday"),
+        ("2027-01-02T21:00", "1 day ago"),
+        ("2027-01-17T19:00", "next week"),
+        ("2026-12-28T20:00", "last week"),
+        ("2026-12-27T20:00", "1 week ago"),
+    ] {
+        assert parse(text)?.relative_to(now) == words
+    }
+    let sunday = parse("2027-01-10T20:00")?
+    assert parse("2027-01-23T20:00")?.relative_to(sunday) == "in 1 week"
 }
 
 test "from_now counts from the local time" {

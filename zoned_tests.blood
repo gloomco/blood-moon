@@ -229,9 +229,12 @@ test "relative words count days on the zone's clocks" {
         // Clocks go forward overnight, so this day is 23 hours long.
         let sunday = parse("2027-03-14T09:00")?.in_zone(new_york)?
         let utc = time.TimeZone.utc()
-        assert sunday.relative_to(saturday.to_zone(utc))? == "in 1 day"
+        assert sunday.relative_to(saturday.to_zone(utc))? == "tomorrow"
         assert sunday.to_zone(utc).relative_to(saturday)? == "in 23 hours"
         assert saturday.relative_to(saturday)? == "just now"
+        // 26 hours earlier is the day before in New York, but two dates earlier in UTC.
+        let evening = parse("2027-01-05T20:00")?.in_zone(new_york)?
+        assert evening.add(-26, .Hour)?.relative_to(evening.to_zone(utc))? == "yesterday"
     }
 }
 

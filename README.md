@@ -72,6 +72,9 @@ Compare moments with `<`, `==` and the other operators.
 | Say it in words | `m.from_now()?`, `m.relative_to(other)` |
 | Format | `m.format("%F %T")` |
 
+`relative_to` and `from_now` give words such as `just now`, `in 3 hours`, `tomorrow`, `last week` or
+`2 months ago`. They count whole units, so 09:00 tomorrow seen from 20:00 today is `in 13 hours`.
+
 `with_time` takes optional seconds and nanoseconds: `m.with_time(9, 30, 15, 250_000_000)?`.
 
 The units are `Second`, `Minute`, `Hour`, `Day`, `Week`, `Month`, `Quarter` and `Year`. Weeks start
@@ -171,7 +174,8 @@ To name a zone's type, for example to keep several in a list, write `Vec<time.Ti
 ## Limits
 
 - `Zoned` has no `every`. Use it on `call.moment()?`, then call `in_zone(...)?` on each step.
-- A few Pacific zones once skipped a whole day. A move that lands on one goes to the day after.
+- A few zones in and around the Pacific once skipped a whole day. A move that lands on one goes to
+  the day after.
 - In ordinary years, someone born on February 29 turns a year older on February 28.
 - Zones come from `/usr/share/zoneinfo`, which Windows and some small containers do not have.
 - `parse` refuses text with a `Z` or an offset; use `parse_offset` for that.

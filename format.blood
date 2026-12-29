@@ -3,12 +3,13 @@ namespace moon
 /// Formats with `strftime` codes, such as `%A, %e %B %Y`. `std.time.push_civil` lists them all.
 pub fn Moment.format(m: Moment, pattern: str) -> str { std.time.format_civil(m.at, pattern) }
 
-/// This moment in words as seen from `now`, in its largest whole unit: `in 5 weeks`, `1 day ago` or
-/// `just now`.
+/// This moment in words as seen from `now`, in its largest whole unit: `in 5 weeks`, `2 hours ago`,
+/// or `just now` under a minute. One whole day or week away is `tomorrow`, `yesterday`, `next week`
+/// or `last week` only when the calendar agrees: from Monday 20:00, Wednesday 10:00 is `in 1 day`.
 pub fn Moment.relative_to(m: Moment, now: Moment) -> str {
     for unit in LARGEST_FIRST {
         let n = now.until(m, unit)
-        if n != 0 { return relative_words(n, unit) }
+        if n != 0 { return relative_words(n, unit, m, now) }
     }
     "just now"
 }
@@ -16,11 +17,22 @@ pub fn Moment.relative_to(m: Moment, now: Moment) -> str {
 /// This moment in words as seen from the current local time, such as `in 5 weeks`.
 pub fn Moment.from_now(m: Moment) -> str needs { std.sys.Clock } fails { std.sys.IoError } { m.relative_to(now()?) }
 
-const LARGEST_FIRST: [Unit; 7] = [.Year, .Month, .Week, .Day, .Hour, .Minute, .Second]
+const LARGEST_FIRST: [Unit; 6] = [.Year, .Month, .Week, .Day, .Hour, .Minute]
 
-priv fn relative_words(n: i64, unit: Unit) -> str {
+// Both moments must be on the same zone's clocks.
+priv fn relative_words(n: i64, unit: Unit, m: Moment, now: Moment) -> str {
+    if unit is .Day && day_number(m) - day_number(now) == n {
+        if n == 1 { return "tomorrow" }
+        if n == -1 { return "yesterday" }
+    }
+    if unit is .Week && monday_number(m) - monday_number(now) == n * 7 {
+        if n == 1 { return "next week" }
+        if n == -1 { return "last week" }
+    }
     let count = if n < 0 { -n } else { n }
     let name = unit_name(unit)
     let words = if count == 1 { "1 $name" } else { "$count ${name}s" }
     if n < 0 { "$words ago" } else { "in $words" }
 }
+
+priv fn monday_number(m: Moment) -> i64 { day_number(m) - days_since_monday(m.at.date) }
