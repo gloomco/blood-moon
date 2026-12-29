@@ -18,10 +18,10 @@ Blood is pre-alpha and changes between releases. This version is tested with Blo
 blood pkg add time --caps Fs
 
 # The newest version:
-blood pkg add github:griggsjared/blood-moon --branch main --name moon --caps Clock,Fs
+blood pkg add github:gloomco/blood-moon --branch main --name moon --caps Clock,Fs
 
 # Or one release:
-blood pkg add github:griggsjared/blood-moon@v0.1.0 --name moon --caps Clock,Fs
+blood pkg add github:gloomco/blood-moon@v0.1.0 --name moon --caps Clock,Fs
 ```
 
 With `--branch main`, your copy changes only when you run `blood pkg update`.
