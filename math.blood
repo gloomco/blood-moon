@@ -1,44 +1,65 @@
 namespace moon
 
 /// Moves forward, or back when `n` is negative. If the new month is too short for the day, uses its
-/// last day: January 31 plus one month is February 28 or 29. Stops the program if the result is out
-/// of range, so check amounts that come from users.
-pub fn Moment.add(m: Moment, n: i64, unit: Unit) -> Moment {
+/// last day: January 31 plus one month is February 28 or 29. Fails with `OutOfRange` when the result
+/// would leave the supported range.
+pub fn Moment.add(m: Moment, n: i64, unit: Unit) -> Moment fails { Error } {
     match unit {
-        .Second => m.add_seconds(n),
-        .Minute => m.add_seconds(n * 60),
-        .Hour => m.add_seconds(n * 3600),
-        .Day => m.with_date(std.time.add_days(m.at.date, n)),
-        .Week => m.with_date(std.time.add_days(m.at.date, n * 7)),
-        .Month => m.with_date(std.time.add_months(m.at.date, n)),
-        .Quarter => m.with_date(std.time.add_months(m.at.date, n * 3)),
-        .Year => m.with_date(std.time.add_months(m.at.date, n * 12)),
+        .Second => m.add_seconds(n, n, unit)?,
+        .Minute => m.add_seconds(checked_mul(n, 60, m, n, unit)?, n, unit)?,
+        .Hour => m.add_seconds(checked_mul(n, 3600, m, n, unit)?, n, unit)?,
+        .Day => m.move_days(n, n, unit)?,
+        .Week => m.move_days(checked_mul(n, 7, m, n, unit)?, n, unit)?,
+        .Month => m.move_months(n, n, unit)?,
+        .Quarter => m.move_months(checked_mul(n, 3, m, n, unit)?, n, unit)?,
+        .Year => m.move_months(checked_mul(n, 12, m, n, unit)?, n, unit)?,
     }
 }
 
 /// Moves by days from Monday to Friday, or back when `n` is negative. Holidays are not skipped.
-pub fn Moment.add_weekdays(m: Moment, n: i64) -> Moment {
-    let step: i64 = if n < 0 { -1 } else { 1 }
-    let moved = m
-    let left = n
-    while left != 0 {
-        moved = moved.add(step, .Day)
-        if !moved.is_weekend() { left -= step }
+pub fn Moment.add_weekdays(m: Moment, n: i64) -> Moment fails { Error } {
+    if n == 0 { return m }
+    let w = weekday_index(m)
+    let days = if n > 0 {
+        if w >= 5 {
+            let rest = n - 1
+            let base = checked_mul(rest / 5, 7, m, n, .Day)?
+            checked_add(base, (7 - w) + rest % 5, m, n, .Day)?
+        } else {
+            let rem = n % 5
+            let extra: i64 = if w + rem > 4 { 2 } else { 0 }
+            let base = checked_mul(n / 5, 7, m, n, .Day)?
+            checked_add(base, rem + extra, m, n, .Day)?
+        }
+    } else {
+        if n == std.i64.MIN { fail .OutOfRange { moment: m, n, unit: .Day } }
+        let k = -n
+        if w >= 5 {
+            let rest = k - 1
+            let base = checked_mul(rest / 5, 7, m, n, .Day)?
+            -checked_add(base, (w - 4) + rest % 5, m, n, .Day)?
+        } else {
+            let rem = k % 5
+            let extra: i64 = if w < rem { 2 } else { 0 }
+            let base = checked_mul(k / 5, 7, m, n, .Day)?
+            -checked_add(base, rem + extra, m, n, .Day)?
+        }
     }
-    moved
+    m.move_days(days, n, .Day)?
 }
 
 /// The first `day` after this one, at the same time. On a Monday, the next Monday is a week away.
-pub fn Moment.next(m: Moment, day: std.time.Weekday) -> Moment {
-    let moved = m.add(1, .Day)
-    while moved.weekday() != day { moved = moved.add(1, .Day) }
+pub fn Moment.next(m: Moment, day: std.time.Weekday) -> Moment fails { Error } {
+    let moved = m.add(1, .Day)?
+    while moved.weekday() != day { moved = moved.add(1, .Day)? }
     moved
 }
 
 /// The last `day` before this one, at the same time. On a Monday, the previous Monday is a week ago.
-pub fn Moment.previous(m: Moment, day: std.time.Weekday) -> Moment {
-    // `next` starts looking a day later, so this covers the seven days before `m`.
-    m.add(-8, .Day).next(day)
+pub fn Moment.previous(m: Moment, day: std.time.Weekday) -> Moment fails { Error } {
+    let moved = m.add(-1, .Day)?
+    while moved.weekday() != day { moved = moved.add(-1, .Day)? }
+    moved
 }
 
 /// Whole units from this moment to `end`, negative when `end` is earlier. Part units are dropped, so
@@ -63,17 +84,43 @@ priv fn second_of_day(m: Moment) -> i64 {
 
 priv fn Moment.with_date(m: Moment, date: std.time.Date) -> Moment { from_parts(date, m.at.time) }
 
-priv fn Moment.add_seconds(m: Moment, n: i64) -> Moment {
-    let total = second_of_day(m) + n
+priv fn Moment.move_days(m: Moment, days: i64, n: i64, unit: Unit) -> Moment fails { Error } {
+    match std.time.add_days_checked(m.at.date, days) {
+        .Some(date) => m.with_date(date),
+        .None => fail .OutOfRange { moment: m, n, unit },
+    }
+}
+
+priv fn Moment.move_months(m: Moment, months: i64, n: i64, unit: Unit) -> Moment fails { Error } {
+    match std.time.add_months_checked(m.at.date, months) {
+        .Some(date) => m.with_date(date),
+        .None => fail .OutOfRange { moment: m, n, unit },
+    }
+}
+
+priv fn Moment.add_seconds(m: Moment, seconds: i64, n: i64, unit: Unit) -> Moment fails { Error } {
+    let total = checked_add(second_of_day(m), seconds, m, n, unit)?
     let days = std.i64.div_floor(total, 86_400)
-    let second = total - days * 86_400
+    let second = std.i64.rem_floor(total, 86_400)
     let time = std.time.TimeOfDay {
         hour: std.time.Hour((second / 3600).to_u8()),
         minute: std.time.Minute((second / 60 % 60).to_u8()),
         second: std.time.Second((second % 60).to_u8()),
         nano: m.at.time.nano,
     }
-    from_parts(std.time.add_days(m.at.date, days), time)
+    let date = match std.time.add_days_checked(m.at.date, days) {
+        .Some(date) => date,
+        .None => fail .OutOfRange { moment: m, n, unit },
+    }
+    from_parts(date, time)
+}
+
+priv fn checked_mul(a: i64, factor: i64, m: Moment, n: i64, unit: Unit) -> i64 fails { Error } {
+    try { a.checked_mul(factor)? } catch { std.Overflow { .. } => fail .OutOfRange { moment: m, n, unit } }
+}
+
+priv fn checked_add(a: i64, b: i64, m: Moment, n: i64, unit: Unit) -> i64 fails { Error } {
+    try { a.checked_add(b)? } catch { std.Overflow { .. } => fail .OutOfRange { moment: m, n, unit } }
 }
 
 priv fn Moment.seconds_until(m: Moment, end: Moment) -> i64 {
@@ -85,5 +132,18 @@ priv fn Moment.months_until(m: Moment, end: Moment) -> i64 {
     let a = m.at.date
     let b = end.at.date
     let months = (b.year.to_i64() - a.year.to_i64()) * 12 + b.month.to_i64() - a.month.to_i64()
-    if m.add(months, .Month) > end { months - 1 } else { months }
+    // This lands in the month of `end`, so it cannot leave the supported range.
+    if m.with_date(std.time.add_months(a, months)) > end { months - 1 } else { months }
+}
+
+priv fn weekday_index(m: Moment) -> i64 {
+    match m.weekday() {
+        .Mon => 0,
+        .Tue => 1,
+        .Wed => 2,
+        .Thu => 3,
+        .Fri => 4,
+        .Sat => 5,
+        .Sun => 6,
+    }
 }

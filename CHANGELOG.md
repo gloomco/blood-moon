@@ -4,6 +4,19 @@ All notable changes to moon are documented here.
 
 ## Unreleased
 
+### Added
+
+- `moon.Error.OutOfRange`, for a move that would leave the supported range. A `match` that lists every
+  `moon.Error` needs a new arm.
+
+### Changed
+
+- **Breaking:** moves that leave the supported range now fail with `OutOfRange` instead of stopping
+  the program. These methods now need `?` or a `catch`:
+  - `Moment`: `add`, `add_weekdays`, `next`, `previous`, `start_of`, `end_of`, `is_same`, `iso_week`,
+    `iso_year` and `in_zone`.
+  - `Zoned`: `add`, `start_of`, `end_of`, `until`, `moment` and `format`.
+
 ## 0.1.0 - 2026-12-28
 
 ### Added

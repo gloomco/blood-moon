@@ -22,7 +22,7 @@ pub fn now_utc() -> Moment needs { std.sys.Clock } {
 
 /// Midnight at the start of the current local day.
 pub fn today() -> Moment needs { std.sys.Clock } fails { std.sys.IoError } {
-    now()?.start_of(.Day)
+    Moment.from_date(now()?.date())
 }
 
 /// Midnight at the start of `date`.
@@ -73,18 +73,19 @@ pub fn Moment.quarter(m: Moment) -> u8 { (m.month() - 1) / 3 + 1 }
 
 /// `1` for January 1.
 pub fn Moment.day_of_year(m: Moment) -> u16 {
-    (day_number(m) - day_number(m.start_of(.Year))).to_u16() + 1
+    let first = std.time.Date { month: 1, day: 1, ..m.at.date }
+    (day_number(m) - std.time.days_from_civil(first)).to_u16() + 1
 }
 
 /// The ISO 8601 week, `1` to `53`. Days near New Year can belong to a week of the year before or
 /// after, so show it with `iso_year`, not `year`.
-pub fn Moment.iso_week(m: Moment) -> u8 { ((iso_thursday(m).day_of_year() - 1) / 7 + 1).to_u8() }
+pub fn Moment.iso_week(m: Moment) -> u8 fails { Error } { ((iso_thursday(m)?.day_of_year() - 1) / 7 + 1).to_u8() }
 
 /// The year that `iso_week` counts in: January 1, 2027 is in week 53 of 2026.
-pub fn Moment.iso_year(m: Moment) -> i32 { iso_thursday(m).year() }
+pub fn Moment.iso_year(m: Moment) -> i32 fails { Error } { iso_thursday(m)?.year() }
 
 // An ISO week belongs to the year that holds its Thursday.
-priv fn iso_thursday(m: Moment) -> Moment { m.start_of(.Week).add(3, .Day) }
+priv fn iso_thursday(m: Moment) -> Moment fails { Error } { m.start_of(.Week)?.add(3, .Day)? }
 
 priv fn time_of_day(hour: u8, minute: u8, second: u8) -> std.time.TimeOfDay fails { Error } {
     if hour > 23 || minute > 59 || second > 59 { fail .InvalidTime { hour, minute, second } }

@@ -2,19 +2,29 @@ namespace moon
 
 test "units start and end where the calendar says" {
     let m = parse("2028-02-17T14:35:50")?
-    let starts = [m.start_of(unit).format("%F %T") for unit in UNITS]
+    let starts = [m.start_of(unit)?.format("%F %T") for unit in UNITS]
     assert std.text.join(starts, ", ") == "2028-02-17 14:35:50, 2028-02-17 14:35:00, 2028-02-17 14:00:00, 2028-02-17 00:00:00, 2028-02-14 00:00:00, 2028-02-01 00:00:00, 2028-01-01 00:00:00, 2028-01-01 00:00:00"
-    let ends = [m.end_of(unit).format("%F %T") for unit in UNITS]
+    let ends = [m.end_of(unit)?.format("%F %T") for unit in UNITS]
     assert std.text.join(ends, ", ") == "2028-02-17 14:35:50, 2028-02-17 14:35:59, 2028-02-17 14:59:59, 2028-02-17 23:59:59, 2028-02-20 23:59:59, 2028-02-29 23:59:59, 2028-03-31 23:59:59, 2028-12-31 23:59:59"
 }
 
 test "every unit holds the moment and touches the next one" (seed: u64, mut t: std.Tape) {
-    let m = any_moment(mut t)
+    let m = any_moment(mut t)?
     let unit = UNITS[t.pick(8)]
-    let end = m.end_of(unit)
-    assert m.start_of(unit) <= m && m <= end
-    assert m.is_same(end, unit)
-    assert !m.is_same(m.start_of(unit).add(1, unit), unit)
+    let end = m.end_of(unit)?
+    assert m.start_of(unit)? <= m && m <= end
+    assert m.is_same(end, unit)?
+    assert !m.is_same(m.start_of(unit)?.add(1, unit)?, unit)?
     assert end.at.time.nano == 999_999_999
-    assert end.add(1, .Second).start_of(.Second) == m.start_of(unit).add(1, unit)
+    assert end.add(1, .Second)?.start_of(.Second)? == m.start_of(unit)?.add(1, unit)?
+}
+
+test "units at the edges of the range" {
+    let first = Moment.from_date(std.time.civil_from_days(std.time.CIVIL_MIN_DAY))
+    assert refusal(try first.start_of(.Week)) == "$first plus -1 day is outside the supported range"
+    let last = Moment.from_date(std.time.civil_from_days(std.time.CIVIL_MAX_DAY))
+    let end = last.end_of(.Day)?
+    assert end == last.add(86_399, .Second)?.end_of(.Second)?
+    assert end.nanosecond() == 999_999_999
+    assert last.end_of(.Year)? == end
 }

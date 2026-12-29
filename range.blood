@@ -25,7 +25,11 @@ pub struct Steps {
 impl std.Iter<Moment> for Steps {
     fn next(mut s: Steps) -> Option<Moment> {
         if s.offset > s.last { return .None }
-        let moment = s.start.add(s.offset, s.unit)
+        // `every` keeps each step at or before `end`, so this move stays in range.
+        let moment = match try s.start.add(s.offset, s.unit) {
+            .Ok(moved) => moved,
+            .Err(_) => return .None,
+        }
         s.offset += s.step
         .Some(moment)
     }

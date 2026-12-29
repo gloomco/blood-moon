@@ -3,7 +3,7 @@
 Friendly dates, in the spirit of PHP's Carbon, written in [Blood](https://blood-lang.org/).
 
 ```blood
-let due = moon.parse("2027-01-05T09:30")?.add(1, .Month).end_of(.Month)
+let due = moon.parse("2027-01-05T09:30")?.add(1, .Month)?.end_of(.Month)?
 
 due.format("%A, %e %B %Y")                    // "Sunday, 28 February 2027"
 due.is_weekend()                              // true
@@ -45,9 +45,9 @@ returns a new `Moment`, so calls chain and read in order, and the original never
 let start = moon.date(2027, 1, 5)?
 
 let review = start
-    .add(1, .Quarter)
-    .start_of(.Month)
-    .next(.Mon)
+    .add(1, .Quarter)?
+    .start_of(.Month)?
+    .next(.Mon)?
 
 review.format("%F")    // "2027-04-05"
 start.format("%F")     // "2027-01-05"
@@ -63,12 +63,12 @@ Compare moments with `<`, `==` and the other operators.
 | Get a UTC timestamp | `m.timestamp()?` |
 | Read a part | `m.year()`, `m.month()`, `m.day()`, `m.hour()`, `m.minute()`, `m.second()`, `m.nanosecond()` |
 | Set the time | `m.with_time(9, 30)?` |
-| Move | `m.add(3, .Day)`, `m.add(-1, .Year)`, `m.add_weekdays(5)` |
-| Find an edge | `m.start_of(.Week)`, `m.end_of(.Quarter)` |
-| Find a weekday | `m.next(.Fri)`, `m.previous(.Mon)` |
-| Get the ISO week | `m.iso_week()`, `m.iso_year()` |
+| Move | `m.add(3, .Day)?`, `m.add(-1, .Year)?`, `m.add_weekdays(5)?` |
+| Find an edge | `m.start_of(.Week)?`, `m.end_of(.Quarter)?` |
+| Find a weekday | `m.next(.Fri)?`, `m.previous(.Mon)?` |
+| Get the ISO week | `m.iso_week()?`, `m.iso_year()?` |
 | Count whole units | `born.until(now, .Year)` |
-| Compare by unit | `a.is_same(b, .Month)` |
+| Compare by unit | `a.is_same(b, .Month)?` |
 | Check a range | `m.is_between(start, end)` |
 | Step through a range | `start.every(2, .Week, end)` |
 | Say it in words | `m.from_now()?`, `m.relative_to(other)` |
@@ -98,8 +98,8 @@ sent.format("%F %T")    // "2027-01-05 14:30:00"
 `timestamp` treats a `Moment` as UTC, so call it on `moon.now_utc()`, not `moon.now()`. It gives a
 `std.time.Timestamp`, and fails for dates outside its range, about 1677 to 2262.
 
-An impossible date or time, or text that `parse` cannot read, fails with a `moon.Error` that says
-what is wrong:
+An impossible date or time, text that `parse` cannot read, or a move outside the supported range
+fails with a `moon.Error` that says what is wrong:
 
 ```blood
 let refused = try { moon.date(2027, 2, 30)?.format("%F") } catch { e => "$e" }
@@ -116,18 +116,18 @@ Load a zone once, then use it for as many times as you like:
 let new_york = moon.zone("America/New_York")?
 let london = moon.zone("Europe/London")?
 
-let call = moon.parse("2027-01-05T09:00")?.in_zone(new_york)
-call.to_zone(london).format("%F %T")    // "2027-01-05 14:00:00"
+let call = moon.parse("2027-01-05T09:00")?.in_zone(new_york)?
+call.to_zone(london).format("%F %T")?    // "2027-01-05 14:00:00"
 ```
 
 `in_zone` says which zone a clock time belongs to, and gives a `Zoned`. `to_zone` shows the same
-instant somewhere else. Read the parts through `call.moment()`, and get the instant with
+instant somewhere else. Read the parts through `call.moment()?`, and get the instant with
 `call.timestamp()?`.
 
 `to_zone` also works on a `Moment` in UTC, so this shows the time in New York now:
 
 ```blood
-moon.now_utc().to_zone(new_york).format("%F %T")
+moon.now_utc().to_zone(new_york).format("%F %T")?
 ```
 
 When clocks go forward, some times are skipped: `in_zone` moves them later by the skipped
@@ -139,9 +139,9 @@ while hours and shorter count real time. The two differ when clocks change:
 
 ```blood
 // New York's clocks go forward early on March 14, 2027.
-let saturday = moon.parse("2027-03-13T09:00")?.in_zone(new_york)
-saturday.add(1, .Day).format("%F %T")      // "2027-03-14 09:00:00"
-saturday.add(24, .Hour).format("%F %T")    // "2027-03-14 10:00:00"
+let saturday = moon.parse("2027-03-13T09:00")?.in_zone(new_york)?
+saturday.add(1, .Day)?.format("%F %T")?      // "2027-03-14 09:00:00"
+saturday.add(24, .Hour)?.format("%F %T")?    // "2027-03-14 10:00:00"
 ```
 
 Comparing with `<` and `==` compares instants, so 09:00 in New York equals 14:00 in London when they
@@ -153,7 +153,7 @@ zone's type, for example to keep several in a list, write `Vec<time.TimeZone>`.
 ## Limits
 
 - `Zoned` has no `next`, `every` or other methods beyond those above. Use them on
-  `call.moment()`, then call `in_zone` again.
+  `call.moment()?`, then call `in_zone(...)?` again.
 - `now()` and `now_utc()` both give a `Moment`, which does not record which one it came from.
   Comparing the two can be hours out.
 - In ordinary years, someone born on February 29 turns a year older on February 28.

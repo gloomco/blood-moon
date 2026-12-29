@@ -19,16 +19,3 @@ pub fn Moment.relative_to(m: Moment, now: Moment) -> str {
 
 /// This moment in words as seen from the current local time, such as `in 5 weeks`.
 pub fn Moment.from_now(m: Moment) -> str needs { std.sys.Clock } fails { std.sys.IoError } { m.relative_to(now()?) }
-
-priv fn unit_name(unit: Unit) -> str {
-    match unit {
-        .Second => "second",
-        .Minute => "minute",
-        .Hour => "hour",
-        .Day => "day",
-        .Week => "week",
-        .Month => "month",
-        .Quarter => "quarter",
-        .Year => "year",
-    }
-}

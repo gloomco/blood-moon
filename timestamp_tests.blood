@@ -14,7 +14,7 @@ test "a moment just outside the timestamp range is refused" {
     let first = Moment.from_timestamp(std.time.Timestamp { ns: std.i64.MIN })
     let last = Moment.from_timestamp(std.time.Timestamp { ns: std.i64.MAX })
     assert first.timestamp()?.ns == std.i64.MIN && last.timestamp()?.ns == std.i64.MAX
-    for m in [first.add(-1, .Second), last.add(1, .Second)] {
+    for m in [first.add(-1, .Second)?, last.add(1, .Second)?] {
         let message = try { "${m.timestamp()?}" } catch { e => "$e" }
         assert message == "$m is outside the timestamp range, 1677-09-21T00:12:43 to 2262-04-11T23:47:16"
     }

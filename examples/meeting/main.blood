@@ -23,10 +23,13 @@ fn print_meetings(start: str, zone_names: [str]) -> ()
     let zones: Vec<time.TimeZone> = []
     for name in zone_names { zones.push(moon.zone(name)?) }
 
-    for m in first.every(1, .Week, first.add(5, .Week)) {
-        let call = m.in_zone(zones[0])
+    for m in first.every(1, .Week, first.add(5, .Week)?) {
+        let call = m.in_zone(zones[0])?
         let row = m.format("%F")
-        for zone in zones { row.push("  ${call.to_zone(zone).format("%a %H:%M")}") }
+        for zone in zones {
+            let shown = call.to_zone(zone).format("%a %H:%M")?
+            row.push("  $shown")
+        }
         std.sys.Stdio.write_out("$row\n")?
     }
 }

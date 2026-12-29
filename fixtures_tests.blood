@@ -2,9 +2,9 @@ namespace moon
 
 const UNITS: [Unit; 8] = [.Second, .Minute, .Hour, .Day, .Week, .Month, .Quarter, .Year]
 
-priv fn any_moment(mut t: std.Tape) -> Moment {
+priv fn any_moment(mut t: std.Tape) -> Moment fails { Error } {
     let day = std.time.civil_from_days(t.int_span(-200_000, 200_000))
-    Moment.from_date(day).add(t.int_span(0, 86_399), .Second)
+    Moment.from_date(day).add(t.int_span(0, 86_399), .Second)?
 }
 
 /// 22:30 UTC on January 5, 2027, in a zone two hours ahead.

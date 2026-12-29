@@ -30,7 +30,7 @@ pub fn parse_utc(text: str) -> Moment fails { Error } {
     let at = std.num.min(16, text.len())
     while at < text.len() && text.byte(at) != 'Z' && text.byte(at) != '+' && text.byte(at) != '-' { at += 1 }
     let local = parse(text[0..at])?
-    local.add(-offset_minutes(text, at)?, .Minute)
+    local.add(-offset_minutes(text, at)?, .Minute)?
 }
 
 priv fn offset_minutes(text: str, at: u64) -> i64 fails { Error } {

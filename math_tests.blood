@@ -2,22 +2,27 @@ namespace moon
 
 test "adding carries into the next unit and keeps the time" {
     let m = parse("2027-12-31T23:59:30")?
-    assert m.add(45, .Second) == parse("2028-01-01T00:00:15")?
-    assert m.add(-24, .Hour) == parse("2027-12-30T23:59:30")?
-    assert m.add(2, .Week) == parse("2028-01-14T23:59:30")?
-    assert m.add(-1, .Quarter) == parse("2027-09-30T23:59:30")?
+    assert m.add(45, .Second)? == parse("2028-01-01T00:00:15")?
+    assert m.add(-24, .Hour)? == parse("2027-12-30T23:59:30")?
+    assert m.add(2, .Week)? == parse("2028-01-14T23:59:30")?
+    assert m.add(-1, .Quarter)? == parse("2027-09-30T23:59:30")?
 }
 
 test "adding months uses the last day when the month is shorter" {
-    assert date(2027, 1, 31)?.add(1, .Month) == date(2027, 2, 28)?
-    assert date(2028, 2, 29)?.add(1, .Year) == date(2029, 2, 28)?
+    assert date(2027, 1, 31)?.add(1, .Month)? == date(2027, 2, 28)?
+    assert date(2028, 2, 29)?.add(1, .Year)? == date(2029, 2, 28)?
 }
 
 test "adding weekdays skips weekends both ways" {
-    assert date(2027, 1, 8)?.add_weekdays(1) == date(2027, 1, 11)?
-    assert date(2027, 1, 9)?.add_weekdays(1) == date(2027, 1, 11)?
-    assert date(2027, 1, 11)?.add_weekdays(-6) == date(2027, 1, 1)?
-    assert date(2027, 1, 9)?.add_weekdays(0) == date(2027, 1, 9)?
+    assert date(2027, 1, 8)?.add_weekdays(1)? == date(2027, 1, 11)?
+    assert date(2027, 1, 9)?.add_weekdays(1)? == date(2027, 1, 11)?
+    assert date(2027, 1, 11)?.add_weekdays(-6)? == date(2027, 1, 1)?
+    for weekend in [date(2027, 1, 9)?, date(2027, 1, 10)?] {
+        assert weekend.add_weekdays(-1)? == date(2027, 1, 8)?
+        assert weekend.add_weekdays(-6)? == date(2027, 1, 1)?
+        assert weekend.add_weekdays(6)? == date(2027, 1, 18)?
+    }
+    assert date(2027, 1, 9)?.add_weekdays(0)? == date(2027, 1, 9)?
 }
 
 test "until counts only whole units" {
@@ -28,25 +33,47 @@ test "until counts only whole units" {
 }
 
 test "until gives the most units that fit, and flips sign when reversed" (seed: u64, mut t: std.Tape) {
-    let a = any_moment(mut t)
-    let b = any_moment(mut t)
+    let a = any_moment(mut t)?
+    let b = any_moment(mut t)?
     let (from, to) = if a <= b { (a, b) } else { (b, a) }
     let unit = UNITS[t.pick(8)]
     let n = from.until(to, unit)
-    assert from.add(n, unit) <= to && to < from.add(n + 1, unit)
+    assert from.add(n, unit)? <= to && to < from.add(n + 1, unit)?
     assert to.until(from, unit) == -n
 }
 
 test "until drops part of a second" {
     let m = date(2027, 1, 5)?
-    assert m.end_of(.Day).until(m.add(1, .Day), .Second) == 0
-    assert m.until(m.end_of(.Day), .Second) == 86_399
+    assert m.end_of(.Day)?.until(m.add(1, .Day)?, .Second) == 0
+    assert m.until(m.end_of(.Day)?, .Second) == 86_399
 }
 
 test "next and previous never stay on the same day" {
     let tuesday = parse("2027-01-05T09:30")?
-    assert tuesday.next(.Tue) == parse("2027-01-12T09:30")?
-    assert tuesday.previous(.Tue) == parse("2026-12-29T09:30")?
-    assert tuesday.next(.Mon) == parse("2027-01-11T09:30")?
-    assert tuesday.previous(.Mon) == parse("2027-01-04T09:30")?
+    assert tuesday.next(.Tue)? == parse("2027-01-12T09:30")?
+    assert tuesday.previous(.Tue)? == parse("2026-12-29T09:30")?
+    assert tuesday.next(.Mon)? == parse("2027-01-11T09:30")?
+    assert tuesday.previous(.Mon)? == parse("2027-01-04T09:30")?
+}
+
+test "moving past the supported range fails" {
+    let first = Moment.from_date(std.time.civil_from_days(std.time.CIVIL_MIN_DAY))
+    let last = Moment.from_date(std.time.civil_from_days(std.time.CIVIL_MAX_DAY))
+    assert refusal(try first.add(-1, .Day)) == "$first plus -1 day is outside the supported range"
+    assert refusal(try last.add(1, .Day)) == "$last plus 1 day is outside the supported range"
+    assert refusal(try last.add(1, .Month)) == "$last plus 1 month is outside the supported range"
+    let last_second = last.add(86_399, .Second)?
+    assert refusal(try last_second.add(1, .Second)) == "$last_second plus 1 second is outside the supported range"
+    assert refusal(try date(2027, 1, 5)?.add(std.i64.MAX, .Minute)) == "2027-01-05T00:00:00 plus 9223372036854775807 minutes is outside the supported range"
+    assert refusal(try parse("2027-01-05T09:30")?.add(std.i64.MAX, .Second)) == "2027-01-05T09:30:00 plus 9223372036854775807 seconds is outside the supported range"
+}
+
+test "weekday moves near the edges of the range" {
+    let first = Moment.from_date(std.time.civil_from_days(std.time.CIVIL_MIN_DAY))
+    let tuesday = first.add(7, .Day)?
+    assert tuesday.previous(.Mon)? == first.add(6, .Day)?
+    assert first.add(6, .Day)?.previous(.Tue)? == first
+    assert refusal(try date(2027, 1, 5)?.add_weekdays(1_000_000_000_000)) == "2027-01-05T00:00:00 plus 1000000000000 days is outside the supported range"
+    assert refusal(try date(2027, 1, 5)?.add_weekdays(std.i64.MAX)) == "2027-01-05T00:00:00 plus 9223372036854775807 days is outside the supported range"
+    assert refusal(try date(2027, 1, 5)?.add_weekdays(std.i64.MIN)) == "2027-01-05T00:00:00 plus -9223372036854775808 days is outside the supported range"
 }

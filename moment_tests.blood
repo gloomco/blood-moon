@@ -19,8 +19,8 @@ test "impossible dates and times say what is wrong" {
 
 test "ISO weeks near New Year belong to the year of their Thursday" {
     let days = [date(2027, 1, 1)?, date(2027, 1, 4)?, date(2024, 12, 30)?, date(2020, 12, 31)?]
-    assert [day.iso_week() for day in days] == [53, 1, 1, 53]
-    assert [day.iso_year() for day in days] == [2026, 2027, 2025, 2020]
+    assert [day.iso_week()? for day in days] == [53, 1, 1, 53]
+    assert [day.iso_year()? for day in days] == [2026, 2027, 2025, 2020]
 }
 
 test "calendar facts" {
