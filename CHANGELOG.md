@@ -10,6 +10,7 @@ All notable changes to moon are documented here.
 - `moon.Error.OutOfRange`, for a move that would leave the supported range, and
   `moon.Error.InvalidNanosecond`, for a nanosecond outside 0 to 999,999,999. A `match` that lists
   every `moon.Error` needs an arm for each.
+- `now_in`, for the current time in a zone.
 
 ### Changed
 
@@ -18,6 +19,11 @@ All notable changes to moon are documented here.
   - `Moment`: `add`, `add_weekdays`, `next`, `previous`, `start_of`, `end_of`, `is_same`, `iso_week`,
     `iso_year` and `in_zone`.
   - `Zoned`: `add`, `start_of`, `end_of`, `until`, `moment` and `format`.
+- **Breaking:** a `Moment` no longer stands for a time in UTC. Exact times are always a `Zoned`:
+  - `parse_utc` is now `parse_offset`, and `Moment.from_timestamp` is now `Zoned.from_timestamp`.
+    Both take an optional zone, which is UTC when left out.
+  - `now_utc`, `Moment.to_zone` and `Moment.timestamp` are gone. Use `now_in(zone)`, or `in_zone`
+    first to say which zone a `Moment` is in.
 
 ### Fixed
 

@@ -36,7 +36,6 @@ test "calendar facts" {
 
 test "now and today use the local zone" {
     provide { LateEvening } {
-        assert "${now_utc()}" == "2027-01-05T22:30:00"
         assert "${now()?}" == "2027-01-06T00:30:00"
         assert "${today()?}" == "2027-01-06T00:00:00"
     }

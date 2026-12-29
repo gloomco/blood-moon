@@ -6,11 +6,16 @@ test "the same instant shows each zone's own clock time" {
         let london = zone("Europe/London")?
         let call = parse("2027-07-05T23:30:15.25")?.in_zone(new_york)?
         assert call.moment()? == parse("2027-07-05T23:30:15.25")?
-        let utc = parse_utc("2027-07-05T23:30:15.25-04:00")?
-        assert call.timestamp()? == utc.timestamp()?
-        assert utc.to_zone(new_york).moment()? == call.moment()?
+        assert call == parse_offset("2027-07-05T23:30:15.25-04:00")?
         // In July, London is an hour ahead of UTC, so showing UTC by mistake fails here.
         assert call.to_zone(london).format("%F %T")? == "2027-07-06 04:30:15"
+    }
+}
+
+test "now_in shows the current instant in the given zone" {
+    provide { LateEvening } {
+        let behind = time.TimeZone.fixed(-3600, "BEHIND")
+        assert now_in(behind).moment()? == parse("2027-01-05T21:30")?
     }
 }
 
@@ -19,7 +24,7 @@ test "a skipped time moves later and a repeated time means the first" {
         let new_york = zone("America/New_York")?
         assert parse("2027-03-14T02:30")?.in_zone(new_york)?.moment()? == parse("2027-03-14T03:30")?
         let first = parse("2027-11-07T01:30")?.in_zone(new_york)?
-        assert first.timestamp()? == parse_utc("2027-11-07T01:30-04:00")?.timestamp()?
+        assert first.timestamp()? == parse_offset("2027-11-07T01:30-04:00")?.timestamp()?
     }
 }
 
@@ -30,7 +35,7 @@ test "with_time sets the local time and resolves clock changes" {
         assert spring.with_time(2, 30)?.moment()? == parse("2027-03-14T03:30")?
         assert spring.with_time(9, 30, 15, 250_000_000)?.moment()? == parse("2027-03-14T09:30:15.25")?
         let fall = parse("2027-11-07T12:00")?.in_zone(new_york)?
-        assert fall.with_time(1, 30)?.timestamp()? == parse_utc("2027-11-07T01:30-04:00")?.timestamp()?
+        assert fall.with_time(1, 30)?.timestamp()? == parse_offset("2027-11-07T01:30-04:00")?.timestamp()?
     }
 }
 
@@ -70,11 +75,11 @@ test "a day keeps the clock time and an hour is real time" {
 test "two hours that show the same times are separate hours" {
     provide { std.sys.Host } {
         let new_york = zone("America/New_York")?
-        let first = parse_utc("2027-11-07T01:30-04:00")?.to_zone(new_york)
+        let first = parse_offset("2027-11-07T01:30-04:00", new_york)?
         let second = first.add(1, .Hour)?
         assert first.end_of(.Hour)?.add(1, .Second)?.start_of(.Second)? == second.start_of(.Hour)?
         assert second.add(0, .Day)? == second
-        assert second.start_of(.Hour)? == parse_utc("2027-11-07T01:00-05:00")?.to_zone(new_york)
+        assert second.start_of(.Hour)? == parse_offset("2027-11-07T01:00-05:00", new_york)?
         assert second.end_of(.Hour)?.add(1, .Second)?.moment()? == parse("2027-11-07T02:00:00.999999999")?
     }
 }
@@ -82,9 +87,9 @@ test "two hours that show the same times are separate hours" {
 test "until gives the most units that add can move, even across a clock change" {
     provide { std.sys.Host } {
         let new_york = zone("America/New_York")?
-        for change in ["2027-03-14T07:00", "2027-11-07T06:00"] {
+        for change in ["2027-03-14T07:00Z", "2027-11-07T06:00Z"] {
             for hours in -26..3i64 {
-                let from = parse(change)?.add(hours * 60 + 30, .Minute)?.to_zone(new_york)
+                let from = parse_offset(change, new_york)?.add(hours * 60 + 30, .Minute)?
                 for minutes in [45i64, 23 * 60 + 40, 24 * 60 + 45] {
                     let to = from.add(minutes, .Minute)?
                     let n = from.until(to, .Day)?
@@ -104,7 +109,7 @@ test "a day starts and ends where clocks change at midnight" {
         assert skipped.add(-1, .Day)?.end_of(.Day)?.until(skipped.start_of(.Day)?, .Second)? == 0
         // Clocks show 23:00 to midnight twice on this day.
         let repeated = parse("2018-02-17T12:00")?.in_zone(sao_paulo)?
-        assert repeated.end_of(.Day)? == parse_utc("2018-02-17T23:59:59.999999999-03:00")?.to_zone(sao_paulo)
+        assert repeated.end_of(.Day)? == parse_offset("2018-02-17T23:59:59.999999999-03:00", sao_paulo)?
     }
 }
 
@@ -113,9 +118,9 @@ test "a day split by a clock change ends at its last instant" {
         let st_johns = zone("America/St_Johns")?
         // Clocks go back from 00:01 on November 7 to 23:01 on November 6.
         let day = parse("2010-11-06T12:00")?.in_zone(st_johns)?
-        assert day.end_of(.Day)?.timestamp()? == parse_utc("2010-11-06T23:59:59.999999999-03:30")?.timestamp()?
+        assert day.end_of(.Day)?.timestamp()? == parse_offset("2010-11-06T23:59:59.999999999-03:30")?.timestamp()?
         let next = parse("2010-11-07T12:00")?.in_zone(st_johns)?
-        assert next.start_of(.Day)?.timestamp()? == parse_utc("2010-11-07T00:00:00-02:30")?.timestamp()?
+        assert next.start_of(.Day)?.timestamp()? == parse_offset("2010-11-07T00:00:00-02:30")?.timestamp()?
     }
 }
 
@@ -136,8 +141,8 @@ test "a clock change partway through an hour ends it and starts another" {
             ("2027-09-26T02:30+12:45", "2027-09-26T03:50+13:45", "2027-09-26T02:44:59.999999999", "2027-09-26T03:45"),
             ("2027-04-04T03:30+13:45", "2027-04-04T02:50+12:45", "2027-04-04T03:44:59.999999999", "2027-04-04T02:45"),
         ] {
-            assert parse_utc(before)?.to_zone(chatham).end_of(.Hour)?.moment()? == parse(last)?
-            assert parse_utc(after)?.to_zone(chatham).start_of(.Hour)?.moment()? == parse(first)?
+            assert parse_offset(before, chatham)?.end_of(.Hour)?.moment()? == parse(last)?
+            assert parse_offset(after, chatham)?.start_of(.Hour)?.moment()? == parse(first)?
         }
     }
 }
@@ -157,13 +162,13 @@ test "a zone offset that leaves the range fails" {
     let ahead = time.TimeZone.fixed(3600, "AHEAD")
     assert refusal(try { first.in_zone(ahead)?.moment()? }) == "$first plus -3600 seconds is outside the supported range"
     let last_second = last.add(86_399, .Second)?
-    let z = last_second.to_zone(ahead)
+    let z = last_second.in_zone(time.TimeZone.utc())?.to_zone(ahead)
     assert refusal(try z.moment()) == "$last_second plus 3600 seconds is outside the supported range"
 }
 
 test "a zone's last day ends at the last supported instant" {
     let last = Moment.from_date(std.time.civil_from_days(std.time.CIVIL_MAX_DAY))
-    let utc = last.to_zone(time.TimeZone.utc())
+    let utc = last.in_zone(time.TimeZone.utc())?
     assert utc.end_of(.Day)?.moment()? == last.end_of(.Day)?
     assert utc.until(utc, .Day)? == 0
     assert utc.until(utc.add(1, .Hour)?, .Day)? == 0

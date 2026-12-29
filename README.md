@@ -57,10 +57,8 @@ Compare moments with `<`, `==` and the other operators.
 
 | To do this | Write |
 |---|---|
-| Get the current time | `moon.now()?`, `moon.today()?`, `moon.now_utc()` |
+| Get the current time | `moon.now()?`, `moon.today()?` |
 | Make one | `moon.date(2027, 1, 5)?`, `moon.datetime(2027, 1, 5, 9, 30, 0)?`, `moon.parse("2027-01-05 09:30")?` |
-| Read UTC text or a timestamp | `moon.parse_utc("2027-01-05T09:30:00-05:00")?`, `moon.Moment.from_timestamp(t)` |
-| Get a UTC timestamp | `m.timestamp()?` |
 | Read a part | `m.year()`, `m.month()`, `m.day()`, `m.hour()`, `m.minute()`, `m.second()`, `m.nanosecond()` |
 | Set the time | `m.with_time(9, 30)?` |
 | Move | `m.add(3, .Day)?`, `m.add(-1, .Year)?`, `m.add_weekdays(5)?` |
@@ -90,16 +88,6 @@ for m in moon.date(2027, 1, 31)?.every(1, .Month, moon.date(2027, 4, 30)?) {
 `parse` also reads fractions of a second, such as `2027-01-05T09:30:15.250`. Show them with
 `%N` in `format`, which always gives nine digits.
 
-`parse_utc` needs a `Z` or an offset at the end of the text, and converts the time to UTC:
-
-```blood
-let sent = moon.parse_utc("2027-01-05T09:30:00-05:00")?
-sent.format("%F %T")    // "2027-01-05 14:30:00"
-```
-
-`timestamp` treats a `Moment` as UTC, so call it on `moon.now_utc()`, not `moon.now()`. It gives a
-`std.time.Timestamp`, and fails for dates outside its range, about 1677 to 2262.
-
 An impossible date or time, text that `parse` cannot read, or a move outside the supported range
 fails with a `moon.Error` that says what is wrong:
 
@@ -123,14 +111,27 @@ call.to_zone(london).format("%F %T")?    // "2027-01-05 14:00:00"
 ```
 
 `in_zone` says which zone a clock time belongs to, and gives a `Zoned`. `to_zone` shows the same
-instant somewhere else. Read the parts through `call.moment()?`, and get the instant with
-`call.timestamp()?`.
+instant somewhere else. Read the parts through `call.moment()?`.
 
-`to_zone` also works on a `Moment` in UTC, so this shows the time in New York now:
+These give a `Zoned` directly:
+
+| To do this | Write |
+|---|---|
+| Get the current time in a zone | `moon.now_in(new_york)` |
+| Read text with a `Z` or an offset | `moon.parse_offset("2027-01-05T09:30:00-05:00", new_york)?` |
+| Make one from a timestamp | `moon.Zoned.from_timestamp(t, new_york)` |
+
+`parse_offset` and `from_timestamp` use UTC when you leave the zone out, so `start_of(.Day)` gives
+the start of the UTC day. The offset in the text does not change that:
 
 ```blood
-moon.now_utc().to_zone(new_york).format("%F %T")?
+let sent = moon.parse_offset("2027-01-05T09:30:00-05:00")?
+sent.format("%F %T")?                    // "2027-01-05 14:30:00"
+sent.start_of(.Day)?.format("%F %T")?    // "2027-01-05 00:00:00"
 ```
+
+To store an instant, use `call.timestamp()?`. It gives a `std.time.Timestamp`, and fails for dates
+outside its range, about 1677 to 2262.
 
 When clocks go forward, some times are skipped: `in_zone` moves them later by the skipped
 amount, so 02:30 in New York becomes 03:30. When clocks go back, some times happen twice, and it
@@ -151,18 +152,17 @@ saturday.add(24, .Hour)?.format("%F %T")?    // "2027-03-14 10:00:00"
 Comparing with `<` and `==` compares instants, so 09:00 in New York equals 14:00 in London when they
 are the same instant.
 
-A `Zoned` borrows its zone, so the zone has to stay in scope for as long as you use it. To name a
-zone's type, for example to keep several in a list, write `Vec<time.TimeZone>`.
+A `Zoned` borrows its zone, so the zone has to stay in scope for as long as you use it. To
+return a `Zoned` from a function, take the zone, or another `Zoned`, as a parameter, even for UTC.
+To name a zone's type, for example to keep several in a list, write `Vec<time.TimeZone>`.
 
 ## Limits
 
 - `Zoned` has no `next`, `every` or other methods beyond those above. Use them on
   `call.moment()?`, then call `in_zone(...)?` again.
-- `now()` and `now_utc()` both give a `Moment`, which does not record which one it came from.
-  Comparing the two can be hours out.
 - In ordinary years, someone born on February 29 turns a year older on February 28.
 - Zones come from `/usr/share/zoneinfo`, which Windows and some small containers do not have.
-- `parse` refuses text with a `Z` or an offset; use `parse_utc` for that.
+- `parse` refuses text with a `Z` or an offset; use `parse_offset` for that.
 - Words and names are in English only.
 
 ## License

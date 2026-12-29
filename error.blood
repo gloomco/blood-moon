@@ -11,6 +11,7 @@ pub enum Error {
     InvalidText { at: u64 }
     /// `at` is where the offset starts, or the length of the text when it has none.
     InvalidOffset { at: u64 }
+    /// `moment` is in UTC, whatever zone the instant was shown in.
     InvalidTimestamp { moment: Moment }
     /// `moment` is the moment before the move. `n` and `unit` describe the move that failed, which
     /// can be an internal adjustment such as a zone offset.
@@ -29,7 +30,7 @@ impl Show for Error {
             .InvalidNanosecond { nanosecond } => "nanosecond $nanosecond is not between 0 and 999999999",
             .InvalidText { at } => "text does not look like 2027-01-05T09:30:15.250 from byte $at",
             .InvalidOffset { at } => "text needs a valid offset at byte $at, such as Z or -05:00",
-            .InvalidTimestamp { moment } => "$moment is outside the timestamp range, 1677-09-21T00:12:43 to 2262-04-11T23:47:16",
+            .InvalidTimestamp { moment } => "$moment UTC is outside the timestamp range, 1677-09-21T00:12:43.145224192 to 2262-04-11T23:47:16.854775807",
             .OutOfRange { moment, n, unit } => {
                 let name = unit_name(unit)
                 let label = if n == 1 || n == -1 { name } else { "${name}s" }

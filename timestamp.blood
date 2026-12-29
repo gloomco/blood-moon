@@ -1,16 +1,17 @@
 namespace moon
 
-/// The UTC date and time of `t`.
-pub fn Moment.from_timestamp(t: std.time.Timestamp) -> Moment { Moment { at: std.time.utc(t) } }
+/// The instant `t` shown in `zone`, or in UTC when no zone is given.
+pub fn Zoned.from_timestamp(t: std.time.Timestamp, zone: time.TimeZone = time.TimeZone.utc()) -> Zoned {
+    Zoned { utc: Moment { at: std.time.utc(t) }, zone }
+}
 
-/// The timestamp of this moment read as UTC, so use it on `now_utc` rather than `now`. Fails
-/// outside the years a timestamp covers, about 1677 to 2262.
+/// Fails outside the years a timestamp covers, about 1677 to 2262.
 // Near 1677 the seconds alone overflow, and adding the nanoseconds wraps back into range.
 @overflow(wrap)
-pub fn Moment.timestamp(m: Moment) -> std.time.Timestamp fails { Error } {
-    let first = Moment.from_timestamp(std.time.Timestamp { ns: std.i64.MIN })
-    let last = Moment.from_timestamp(std.time.Timestamp { ns: std.i64.MAX })
-    if !m.is_between(first, last) { fail .InvalidTimestamp { moment: m } }
-    let seconds = day_number(m) * 86_400 + second_of_day(m)
-    std.time.Timestamp { ns: seconds * 1_000_000_000 + m.nanosecond().to_i64() }
+pub fn Zoned.timestamp(z: Zoned) -> std.time.Timestamp fails { Error } {
+    let first = Zoned.from_timestamp(std.time.Timestamp { ns: std.i64.MIN }, z.zone)
+    let last = Zoned.from_timestamp(std.time.Timestamp { ns: std.i64.MAX }, z.zone)
+    if z < first || z > last { fail .InvalidTimestamp { moment: z.utc } }
+    let seconds = day_number(z.utc) * 86_400 + second_of_day(z.utc)
+    std.time.Timestamp { ns: seconds * 1_000_000_000 + z.utc.nanosecond().to_i64() }
 }

@@ -47,8 +47,10 @@ pub fn Moment.in_zone_strict(m: Moment, zone: time.TimeZone) -> Zoned fails { Er
     }
 }
 
-/// This moment read as UTC and shown in `zone`, so use it on `now_utc` rather than `now`.
-pub fn Moment.to_zone(m: Moment, zone: time.TimeZone) -> Zoned { Zoned { utc: m, zone } }
+/// The time now, shown in `zone`.
+pub fn now_in(zone: time.TimeZone) -> Zoned needs { std.sys.Clock } {
+    Zoned.from_timestamp(std.sys.Clock.wall(), zone)
+}
 
 // Methods that return a `Zoned` take `move z`, so the result borrows only the zone, not `z`.
 // Callers can then return it from their own functions.
@@ -58,9 +60,6 @@ pub fn Zoned.to_zone(move z: Zoned, zone: time.TimeZone) -> Zoned { Zoned { utc:
 
 /// The date and time that clocks in the zone show.
 pub fn Zoned.moment(z: Zoned) -> Moment fails { Error } { z.utc.add(z.offset(), .Second)? }
-
-/// Fails outside the same range as `Moment.timestamp`.
-pub fn Zoned.timestamp(z: Zoned) -> std.time.Timestamp fails { Error } { z.utc.timestamp()? }
 
 pub fn Zoned.format(z: Zoned, pattern: str) -> str fails { Error } { z.moment()?.format(pattern) }
 

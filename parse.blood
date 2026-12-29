@@ -22,14 +22,14 @@ pub fn parse(text: str) -> Moment fails { Error } {
     date(year, month, day)?.with_time(hour, minute, second, nano)?
 }
 
-/// Reads a date and time as `parse` does, followed by `Z` or an offset such as `-05:00`, and
-/// converts it to UTC. Fails without one rather than guessing the zone.
-pub fn parse_utc(text: str) -> Moment fails { Error } {
+/// Reads a date and time as `parse` does, but needs a `Z` or an offset such as `-05:00` at the end.
+/// The result is shown in `zone`, or in UTC when no zone is given, not in the offset of the text.
+pub fn parse_offset(text: str, zone: time.TimeZone = time.TimeZone.utc()) -> Zoned fails { Error } {
     // The shortest time, `2027-01-05T09:30`, ends here. Any earlier `-` is part of the date.
     let at = std.num.min(16, text.len())
     while at < text.len() && text.byte(at) != 'Z' && text.byte(at) != '+' && text.byte(at) != '-' { at += 1 }
     let local = parse(text[0..at])?
-    local.add(-offset_minutes(text, at)?, .Minute)?
+    Zoned { utc: local.add(-offset_minutes(text, at)?, .Minute)?, zone }
 }
 
 priv fn offset_minutes(text: str, at: u64) -> i64 fails { Error } {

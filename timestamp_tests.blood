@@ -1,21 +1,24 @@
 namespace moon
 
 test "timestamps count from 1970 in UTC" {
-    assert date(1970, 1, 2)?.timestamp()?.ns == 86_400_000_000_000
-    assert parse("1969-12-31T23:59:59.5")?.timestamp()?.ns == -500_000_000
+    assert parse_offset("1970-01-02T00:00Z")?.timestamp()?.ns == 86_400_000_000_000
+    assert parse_offset("1969-12-31T23:59:59.5Z")?.timestamp()?.ns == -500_000_000
+    assert Zoned.from_timestamp(std.time.Timestamp { ns: 0 }).moment()? == date(1970, 1, 1)?
 }
 
 test "every timestamp reads back as itself" (seed: u64, mut t: std.Tape) {
     let stamp = std.time.Timestamp { ns: t.int_span(std.i64.MIN, std.i64.MAX) }
-    assert Moment.from_timestamp(stamp).timestamp()? == stamp
+    assert Zoned.from_timestamp(stamp).timestamp()? == stamp
 }
 
-test "a moment just outside the timestamp range is refused" {
-    let first = Moment.from_timestamp(std.time.Timestamp { ns: std.i64.MIN })
-    let last = Moment.from_timestamp(std.time.Timestamp { ns: std.i64.MAX })
+test "an instant just outside the timestamp range is refused" {
+    let utc = time.TimeZone.utc()
+    let ahead = time.TimeZone.fixed(3600, "AHEAD")
+    let first = Zoned.from_timestamp(std.time.Timestamp { ns: std.i64.MIN }, ahead)
+    let last = Zoned.from_timestamp(std.time.Timestamp { ns: std.i64.MAX }, ahead)
     assert first.timestamp()?.ns == std.i64.MIN && last.timestamp()?.ns == std.i64.MAX
-    for m in [first.add(-1, .Second)?, last.add(1, .Second)?] {
-        let message = try { "${m.timestamp()?}" } catch { e => "$e" }
-        assert message == "$m is outside the timestamp range, 1677-09-21T00:12:43 to 2262-04-11T23:47:16"
+    for z in [first.add(-1, .Second)?, last.add(1, .Second)?] {
+        let message = try { "${z.timestamp()?}" } catch { e => "$e" }
+        assert message == "${z.to_zone(utc).moment()?} UTC is outside the timestamp range, 1677-09-21T00:12:43.145224192 to 2262-04-11T23:47:16.854775807"
     }
 }
