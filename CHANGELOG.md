@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to moon are documented here.
+
+## Unreleased
+
+## 0.1.0 - 2026-12-28
+
+### Added
+
+- `Moment` and `Zoned` date and time types, with fluent methods that return new values.
+- `parse` for ISO dates and times, including fractions of a second, and `parse_utc` for text with
+  `Z` or an offset.
+- `format` with `strftime` codes, including `%N` for nanoseconds.
+- Date parts and setters: `year`, `month`, `day`, `hour`, `minute`, `second`, `nanosecond`, `date`,
+  `weekday`, `quarter`, `day_of_year`, `iso_week`, `iso_year`, `is_weekend`, and `with_time`.
+- Date math: `add`, `add_weekdays`, `next`, `previous`, `start_of`, `end_of`, `until`, `is_same`,
+  `is_between`, and `every` with `Steps`.
+- Relative wording: `relative_to` and `from_now`.
+- Named time zones: `zone`, `in_zone`, `in_zone_strict`, `to_zone`, and `Zoned` with `moment`,
+  `timestamp`, `format`, `add`, `start_of`, `end_of`, and `until`.
+- UTC timestamps: `Moment.from_timestamp` and `Moment.timestamp`.
+- `moon.Error` with readable messages for invalid dates, times, text, offsets, timestamps, zones,
+  skipped times, and repeated times.
+- A meeting example and GitHub Actions CI.
+
+### Changed
+
+- Tested with Blood 0.0.26.
+
+### Fixed
+
+- Declared clock access so `moon` can be installed with the required capabilities.
