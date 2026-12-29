@@ -108,6 +108,26 @@ test "a day starts and ends where clocks change at midnight" {
     }
 }
 
+test "a day split by a clock change ends at its last instant" {
+    provide { std.sys.Host } {
+        let st_johns = zone("America/St_Johns")?
+        // Clocks go back from 00:01 on November 7 to 23:01 on November 6.
+        let day = parse("2010-11-06T12:00")?.in_zone(st_johns)?
+        assert day.end_of(.Day)?.timestamp()? == parse_utc("2010-11-06T23:59:59.999999999-03:30")?.timestamp()?
+        let next = parse("2010-11-07T12:00")?.in_zone(st_johns)?
+        assert next.start_of(.Day)?.timestamp()? == parse_utc("2010-11-07T00:00:00-02:30")?.timestamp()?
+    }
+}
+
+test "a day ends at the first midnight when the next day repeats it" {
+    provide { std.sys.Host } {
+        let azores = zone("Atlantic/Azores")?
+        // Clocks go back from 01:00 to 00:00 on October 25.
+        let day = parse("2026-10-24T12:00")?.in_zone(azores)?
+        assert day.end_of(.Day)?.moment()? == parse("2026-10-24T23:59:59.999999999")?
+    }
+}
+
 test "a clock change partway through an hour ends it and starts another" {
     provide { std.sys.Host } {
         let chatham = zone("Pacific/Chatham")?

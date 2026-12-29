@@ -88,11 +88,12 @@ pub fn Zoned.start_of(move z: Zoned, unit: Unit) -> Zoned fails { Error } {
     if same_offset.offset() == z.offset() { same_offset } else { change_between(same_offset, z)? }
 }
 
-/// The last nanosecond of the unit that holds this instant, split at clock changes as in
-/// `start_of`.
+/// The last nanosecond of the unit that holds this instant. Clock changes split hours, as in
+/// `start_of`, but a split day ends when clocks show its end for the last time.
 pub fn Zoned.end_of(move z: Zoned, unit: Unit) -> Zoned fails { Error } {
     let local = z.moment()?
-    // Clocks can show the last second of a day twice, so step back from the start of the next.
+    // Clocks can show the last second of a day twice, so step back from the instant the day
+    // finally ends.
     let next = if is_real_time(unit) {
         let same_offset = Zoned { utc: local.end_of(unit)?.add(-z.offset(), .Second)?, ..z }
         if same_offset.offset() == z.offset() { return same_offset }
@@ -103,7 +104,7 @@ pub fn Zoned.end_of(move z: Zoned, unit: Unit) -> Zoned fails { Error } {
             Error.OutOfRange { .. } => return local.end_of(unit)?.in_zone(z.zone)?,
             _ => ?,
         }
-        next_local.in_zone(z.zone)?
+        previous_day_end(next_local, z.zone)?
     }
     Zoned { utc: next.utc.add(-1, .Second)?.end_of(.Second)?, ..z }
 }
@@ -125,6 +126,18 @@ pub fn Zoned.until(z: Zoned, end: Zoned, unit: Unit) -> i64 fails { Error } {
 }
 
 priv fn is_real_time(unit: Unit) -> bool { unit is .Second | .Minute | .Hour }
+
+// Midnight can repeat. The old day ends at the second one only if clocks went back past midnight.
+priv fn previous_day_end(midnight: Moment, zone: time.TimeZone) -> Zoned fails { Error } {
+    match zone.resolve_civil(midnight.at) {
+        .Ambiguous { later, .. } => {
+            let second = Zoned { utc: midnight.add(-later.offset_secs.to_i64(), .Second)?, zone }
+            let before = Zoned { utc: second.utc.add(-1, .Second)?, zone }
+            if before.moment()? < midnight { second } else { midnight.in_zone(zone)? }
+        },
+        _ => midnight.in_zone(zone)?,
+    }
+}
 
 priv fn Zoned.offset(z: Zoned) -> i64 {
     z.zone.offset_at(day_number(z.utc) * 86_400 + second_of_day(z.utc)).offset_secs.to_i64()

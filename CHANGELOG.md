@@ -19,6 +19,11 @@ All notable changes to moon are documented here.
     `iso_year` and `in_zone`.
   - `Zoned`: `add`, `start_of`, `end_of`, `until`, `moment` and `format`.
 
+### Fixed
+
+- `Zoned.end_of` now returns the last instant of a local day when a clock change splits it, such as
+  Newfoundland on 2010-11-06.
+
 ## 0.1.0 - 2026-12-28
 
 ### Added

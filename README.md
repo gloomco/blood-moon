@@ -161,8 +161,6 @@ zone's type, for example to keep several in a list, write `Vec<time.TimeZone>`.
 - `now()` and `now_utc()` both give a `Moment`, which does not record which one it came from.
   Comparing the two can be hours out.
 - In ordinary years, someone born on February 29 turns a year older on February 28.
-- On a few dates when clocks changed around midnight, `start_of(.Day)` or `end_of(.Day)` on a
-  `Zoned` is wrong. The most recent was in Newfoundland in November 2010.
 - Zones come from `/usr/share/zoneinfo`, which Windows and some small containers do not have.
 - `parse` refuses text with a `Z` or an offset; use `parse_utc` for that.
 - Words and names are in English only.
