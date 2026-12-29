@@ -1,6 +1,6 @@
 # moon
 
-Friendly dates for [Blood](https://blood-lang.org/), in the spirit of PHP's Carbon.
+Friendly dates, in the spirit of PHP's Carbon, written in [Blood](https://blood-lang.org/).
 
 ```blood
 let due = moon.parse("2027-01-05T09:30")?.add(1, .Month).end_of(.Month)
