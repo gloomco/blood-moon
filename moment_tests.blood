@@ -4,6 +4,9 @@ test "a date and time is made from its parts, and its time can be replaced" {
     let m = datetime(2027, 1, 5, 9, 30, 15)?
     assert "$m" == "2027-01-05T09:30:15"
     assert "${m.with_time(23, 59)?}" == "2027-01-05T23:59:00"
+    let precise = m.with_time(23, 59, 58, 123_456_789)?
+    assert precise.hour() == 23 && precise.minute() == 59 && precise.second() == 58
+    assert precise.nanosecond() == 123_456_789
 }
 
 test "impossible dates and times say what is wrong" {
@@ -14,6 +17,7 @@ test "impossible dates and times say what is wrong" {
     let midnight = date(2027, 1, 5)?
     assert refusal(try midnight.with_time(24, 0)) == "hour 24, minute 0, second 0 is not a time of day"
     assert refusal(try midnight.with_time(9, 60)) == "hour 9, minute 60, second 0 is not a time of day"
+    assert refusal(try midnight.with_time(9, 30, 0, 1_000_000_000)) == "nanosecond 1000000000 is not between 0 and 999999999"
     assert refusal(try datetime(2027, 1, 5, 9, 30, 60)) == "hour 9, minute 30, second 60 is not a time of day"
 }
 

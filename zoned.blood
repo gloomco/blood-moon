@@ -74,6 +74,11 @@ pub fn Zoned.add(move z: Zoned, n: i64, unit: Unit) -> Zoned fails { Error } {
     z.moment()?.add(n, unit)?.in_zone(z.zone)?
 }
 
+/// Like `Moment.with_time`, on this zone's clocks. Clock changes are handled as in `in_zone`.
+pub fn Zoned.with_time(move z: Zoned, hour: u8, minute: u8, second: u8 = 0, nanosecond: u32 = 0) -> Zoned fails { Error } {
+    z.moment()?.with_time(hour, minute, second, nanosecond)?.in_zone(z.zone)?
+}
+
 /// The first instant of the hour, day, month or other unit that holds this one. A clock change ends
 /// one hour and starts another, and a day whose midnight is skipped starts later.
 pub fn Zoned.start_of(move z: Zoned, unit: Unit) -> Zoned fails { Error } {

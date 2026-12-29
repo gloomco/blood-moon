@@ -39,12 +39,14 @@ pub fn date(year: i32, month: u8, day: u8) -> Moment fails { Error } {
 
 /// Hours run from `0` to `23`.
 pub fn datetime(year: i32, month: u8, day: u8, hour: u8, minute: u8, second: u8) -> Moment fails { Error } {
-    from_parts(date(year, month, day)?.at.date, time_of_day(hour, minute, second)?)
+    date(year, month, day)?.with_time(hour, minute, second)?
 }
 
-/// The same day at `hour` and `minute`, with the seconds set to zero.
-pub fn Moment.with_time(m: Moment, hour: u8, minute: u8) -> Moment fails { Error } {
-    from_parts(m.at.date, time_of_day(hour, minute, 0)?)
+/// The same day at another time. Seconds and nanoseconds left out become zero.
+pub fn Moment.with_time(m: Moment, hour: u8, minute: u8, second: u8 = 0, nanosecond: u32 = 0) -> Moment fails { Error } {
+    if hour > 23 || minute > 59 || second > 59 { fail .InvalidTime { hour, minute, second } }
+    if nanosecond >= 1_000_000_000 { fail .InvalidNanosecond { nanosecond } }
+    from_parts(m.at.date, std.time.TimeOfDay { hour, minute, second, nano: nanosecond })
 }
 
 pub fn Moment.year(m: Moment) -> i32 { m.at.date.year }
@@ -86,11 +88,6 @@ pub fn Moment.iso_year(m: Moment) -> i32 fails { Error } { iso_thursday(m)?.year
 
 // An ISO week belongs to the year that holds its Thursday.
 priv fn iso_thursday(m: Moment) -> Moment fails { Error } { m.start_of(.Week)?.add(3, .Day)? }
-
-priv fn time_of_day(hour: u8, minute: u8, second: u8) -> std.time.TimeOfDay fails { Error } {
-    if hour > 23 || minute > 59 || second > 59 { fail .InvalidTime { hour, minute, second } }
-    std.time.TimeOfDay { hour, minute, second, nano: 0 }
-}
 
 priv fn from_parts(date: std.time.Date, time: std.time.TimeOfDay) -> Moment {
     Moment { at: std.time.DateTime { date, time } }

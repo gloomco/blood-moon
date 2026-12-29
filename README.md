@@ -74,6 +74,8 @@ Compare moments with `<`, `==` and the other operators.
 | Say it in words | `m.from_now()?`, `m.relative_to(other)` |
 | Format | `m.format("%F %T")` |
 
+`with_time` takes optional seconds and nanoseconds: `m.with_time(9, 30, 15, 250_000_000)?`.
+
 The units are `Second`, `Minute`, `Hour`, `Day`, `Week`, `Month`, `Quarter` and `Year`. Weeks start
 on Monday. Adding a month to January 31 gives the last day of February.
 
@@ -143,6 +145,8 @@ let saturday = moon.parse("2027-03-13T09:00")?.in_zone(new_york)?
 saturday.add(1, .Day)?.format("%F %T")?      // "2027-03-14 09:00:00"
 saturday.add(24, .Hour)?.format("%F %T")?    // "2027-03-14 10:00:00"
 ```
+
+`with_time` works on a `Zoned` too, and treats skipped and repeated times as `in_zone` does.
 
 Comparing with `<` and `==` compares instants, so 09:00 in New York equals 14:00 in London when they
 are the same instant.

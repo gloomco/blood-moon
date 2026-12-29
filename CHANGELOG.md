@@ -6,8 +6,10 @@ All notable changes to moon are documented here.
 
 ### Added
 
-- `moon.Error.OutOfRange`, for a move that would leave the supported range. A `match` that lists every
-  `moon.Error` needs a new arm.
+- Optional seconds and nanoseconds in `Moment.with_time`, and a matching `Zoned.with_time`.
+- `moon.Error.OutOfRange`, for a move that would leave the supported range, and
+  `moon.Error.InvalidNanosecond`, for a nanosecond outside 0 to 999,999,999. A `match` that lists
+  every `moon.Error` needs an arm for each.
 
 ### Changed
 

@@ -19,8 +19,7 @@ pub fn parse(text: str) -> Moment fails { Error } {
     expect(text, 16, ':')?
     let second = digits(text, 17, 2)?.to_u8()
     let nano = if text.len() == 19 { 0 } else { fraction(text)? }
-    let whole = datetime(year, month, day, hour, minute, second)?
-    from_parts(whole.at.date, std.time.TimeOfDay { nano: std.time.Nano(nano), ..whole.at.time })
+    date(year, month, day)?.with_time(hour, minute, second, nano)?
 }
 
 /// Reads a date and time as `parse` does, followed by `Z` or an offset such as `-05:00`, and
