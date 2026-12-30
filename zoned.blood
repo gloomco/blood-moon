@@ -195,6 +195,16 @@ pub fn Zoned.is_same(z: Zoned, other: Zoned, unit: Unit) -> bool fails { Error }
 /// Whether this instant falls from `start` to `end`, including both.
 pub fn Zoned.is_between(z: Zoned, start: Zoned, end: Zoned) -> bool { start <= z && z <= end }
 
+/// Like `Moment.every`, moving as `Zoned.add` does. Builds the whole list at once, so a small step
+/// over a long range uses a lot of memory.
+// `std.Iter` cannot give values that borrow, and a `Zoned` borrows its zone.
+pub fn Zoned.every(move z: Zoned, step: i64, unit: Unit, end: Zoned) -> Vec<Zoned> fails { Error } requires step >= 1 {
+    // `until` is 0, not negative, when `end` is less than one unit earlier.
+    if end < z { return [] }
+    let last = z.until(end, unit)?
+    [z.add(i * step, unit)? for i in 0..last / step + 1]
+}
+
 /// Like `Moment.relative_to`, counting units as `until` does, on the clocks of `z`'s zone.
 pub fn Zoned.relative_to(z: Zoned, now: Zoned) -> str fails { Error } {
     let local_now = now.to_zone(z.zone)

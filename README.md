@@ -116,7 +116,7 @@ call.to_zone(london).format("%F %T")?    // "2027-01-05 14:00:00"
 `in_zone` says which zone a clock time belongs to, and gives a `Zoned`. `to_zone` shows the same
 instant somewhere else.
 
-A `Zoned` has the methods of a `Moment` except `every`, and they use its zone's clocks:
+A `Zoned` has the methods of a `Moment`, and they use its zone's clocks:
 
 ```blood
 call.weekday()?                            // .Tue
@@ -161,6 +161,14 @@ saturday.add(1, .Day)?.format("%F %T")?      // "2027-03-14 09:00:00"
 saturday.add(24, .Hour)?.format("%F %T")?    // "2027-03-14 10:00:00"
 ```
 
+`every` steps the same way, and gives a `Vec<Zoned>`:
+
+```blood
+for call in saturday.every(1, .Week, saturday.add(2, .Week)?)? {
+    call.format("%F %H:%M")?    // "2027-03-13 09:00", "2027-03-20 09:00", "2027-03-27 09:00"
+}
+```
+
 `with_time`, `next`, `previous` and `add_weekdays` treat skipped and repeated times as
 `in_zone` does.
 
@@ -173,7 +181,6 @@ To name a zone's type, for example to keep several in a list, write `Vec<time.Ti
 
 ## Limits
 
-- `Zoned` has no `every`. Use it on `call.moment()?`, then call `in_zone(...)?` on each step.
 - A few zones in and around the Pacific once skipped a whole day. A move that lands on one goes to
   the day after.
 - In ordinary years, someone born on February 29 turns a year older on February 28.

@@ -11,8 +11,9 @@ All notable changes to moon are documented here.
   `moon.Error.InvalidNanosecond`, for a nanosecond outside 0 to 999,999,999. A `match` that lists
   every `moon.Error` needs an arm for each.
 - `now_in`, for the current time in a zone.
-- On `Zoned`, every `Moment` method it lacked except `every`, such as `year`, `next`, `is_same` and
-  `relative_to`. A `Zoned` can also be shown as text, such as `2027-01-05T09:30:00-05:00`.
+- On `Zoned`, every `Moment` method it lacked, such as `year`, `next`, `is_same` and `relative_to`.
+  `Zoned.every` gives a `Vec<Zoned>` rather than `Steps`. A `Zoned` can also be shown as text, such
+  as `2027-01-05T09:30:00-05:00`.
 
 ### Changed
 

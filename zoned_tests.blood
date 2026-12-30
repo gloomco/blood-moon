@@ -260,3 +260,18 @@ test "a zoned time is shown with its offset" {
     let ahead = time.TimeZone.fixed(3600, "AHEAD")
     assert "${last.in_zone(time.TimeZone.utc())?.to_zone(ahead)}" == "$last+00:00"
 }
+
+test "every in a zone keeps the clock time for days and counts real hours" {
+    provide { std.sys.Host } {
+        let new_york = zone("America/New_York")?
+        let los_angeles = zone("America/Los_Angeles")?
+        // Clocks go forward on March 14, skipping 02:30.
+        let start = parse("2027-03-13T02:30")?.in_zone(new_york)?
+        let days = start.every(1, .Day, start.add(2, .Day)?.to_zone(los_angeles))?
+        assert ["$day" for day in days] == ["2027-03-13T02:30:00-05:00", "2027-03-14T03:30:00-04:00", "2027-03-15T02:30:00-04:00"]
+        let hours = start.every(15, .Hour, start.add(35, .Hour)?)?
+        assert ["$hour" for hour in hours] == ["2027-03-13T02:30:00-05:00", "2027-03-13T17:30:00-05:00", "2027-03-14T09:30:00-04:00"]
+        assert start.every(1, .Day, start.add(-1, .Second)?)?.is_empty()
+        assert start.every(1, .Day, start)? == [start]
+    }
+}
