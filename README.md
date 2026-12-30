@@ -133,6 +133,7 @@ These give a `Zoned` directly:
 | To do this | Write |
 |---|---|
 | Get the current time in a zone | `moon.now_in(new_york)` |
+| Get the start of today, or this month, in a zone | `moon.now_in(new_york).start_of(.Day)?`, or `.Month` |
 | Read text with a `Z` or an offset | `moon.parse_offset("2027-01-05T09:30:00-05:00", new_york)?` |
 | Make one from a timestamp | `moon.Zoned.from_timestamp(t, new_york)` |
 
