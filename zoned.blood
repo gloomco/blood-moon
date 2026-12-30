@@ -31,7 +31,7 @@ impl Show for Zoned {
     fn show(z: Zoned, mut out: str) {
         // Within hours of the supported range's edges the local time may not exist, so show UTC.
         let (shown, offset) = match try z.moment() {
-            .Ok(local) => (local, z.offset()),
+            .Ok(local) => (local, z.offset_seconds()),
             .Err(_) => (z.utc, 0i64),
         }
         shown.show(mut out)
@@ -71,7 +71,12 @@ pub fn now_in(zone: time.TimeZone) -> Zoned needs { std.sys.Clock } {
 pub fn Zoned.to_zone(move z: Zoned, zone: time.TimeZone) -> Zoned { Zoned { utc: z.utc, zone } }
 
 /// The date and time that clocks in the zone show.
-pub fn Zoned.moment(z: Zoned) -> Moment fails { Error } { z.utc.add(z.offset(), .Second)? }
+pub fn Zoned.moment(z: Zoned) -> Moment fails { Error } { z.utc.add(z.offset_seconds(), .Second)? }
+
+/// How many seconds the zone's clocks are ahead of UTC at this instant, or negative when behind.
+pub fn Zoned.offset_seconds(z: Zoned) -> i64 {
+    z.zone.offset_at(day_number(z.utc) * 86_400 + second_of_day(z.utc)).offset_secs.to_i64()
+}
 
 pub fn Zoned.year(z: Zoned) -> i32 fails { Error } { z.moment()?.year() }
 
@@ -145,8 +150,9 @@ pub fn Zoned.with_time(move z: Zoned, hour: u8, minute: u8, second: u8 = 0, nano
 pub fn Zoned.start_of(move z: Zoned, unit: Unit) -> Zoned fails { Error } {
     let start = z.moment()?.start_of(unit)?
     if !is_real_time(unit) { return start.in_zone(z.zone)? }
-    let same_offset = Zoned { utc: start.add(-z.offset(), .Second)?, ..z }
-    if same_offset.offset() == z.offset() { same_offset } else { change_between(same_offset, z)? }
+    let same_offset = Zoned { utc: start.add(-z.offset_seconds(), .Second)?, ..z }
+    if same_offset.offset_seconds() == z.offset_seconds() { return same_offset }
+    change_between(same_offset, z)?
 }
 
 /// The last nanosecond of the unit that holds this instant. Clock changes split hours, as in
@@ -156,8 +162,8 @@ pub fn Zoned.end_of(move z: Zoned, unit: Unit) -> Zoned fails { Error } {
     // Clocks can show the last second of a day twice, so step back from the instant the day
     // finally ends.
     let next = if is_real_time(unit) {
-        let same_offset = Zoned { utc: local.end_of(unit)?.add(-z.offset(), .Second)?, ..z }
-        if same_offset.offset() == z.offset() { return same_offset }
+        let same_offset = Zoned { utc: local.end_of(unit)?.add(-z.offset_seconds(), .Second)?, ..z }
+        if same_offset.offset_seconds() == z.offset_seconds() { return same_offset }
         change_between(z, same_offset)?
     } else {
         let start = local.start_of(unit)?
@@ -232,10 +238,6 @@ priv fn previous_day_end(midnight: Moment, zone: time.TimeZone) -> Zoned fails {
     }
 }
 
-priv fn Zoned.offset(z: Zoned) -> i64 {
-    z.zone.offset_at(day_number(z.utc) * 86_400 + second_of_day(z.utc)).offset_secs.to_i64()
-}
-
 // Some zones once had offsets with seconds, such as -04:56:02.
 priv fn push_offset(offset: i64, mut out: str) {
     let size = if offset < 0 { -offset } else { offset }
@@ -252,7 +254,11 @@ priv fn change_between(move from: Zoned, to: Zoned) -> Zoned fails { Error } {
     let after = before.add(before.until(to, .Second)?, .Second)?
     while before.until(after, .Second)? > 1 {
         let middle = before.add(before.until(after, .Second)? / 2, .Second)?
-        if middle.offset() == from.offset() { before = middle } else { after = middle }
+        if middle.offset_seconds() == from.offset_seconds() {
+            before = middle
+        } else {
+            after = middle
+        }
     }
     after
 }

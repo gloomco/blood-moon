@@ -123,6 +123,7 @@ call.weekday()?                            // .Tue
 call.next(.Fri)?.format("%F %T")?          // "2027-01-08 09:00:00"
 call.is_same(call.to_zone(london), .Day)?  // true
 "$call"                                    // "2027-01-05T09:00:00-05:00"
+call.offset_seconds()                      // -18000, five hours behind UTC
 ```
 
 Almost all of them need `?`, because the local time can fall outside the supported range.

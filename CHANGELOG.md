@@ -14,6 +14,7 @@ All notable changes to moon are documented here.
 - On `Zoned`, every `Moment` method it lacked, such as `year`, `next`, `is_same` and `relative_to`.
   `Zoned.every` gives a `Vec<Zoned>` rather than `Steps`. A `Zoned` can also be shown as text, such
   as `2027-01-05T09:30:00-05:00`.
+- `Zoned.offset_seconds`, for how far the zone is from UTC at that instant.
 
 ### Changed
 

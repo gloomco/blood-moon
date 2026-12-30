@@ -255,6 +255,7 @@ test "a zoned time is shown with its offset" {
     ] {
         let zone = time.TimeZone.fixed(seconds, "TEST")
         assert "${instant.to_zone(zone)}" == shown
+        assert instant.to_zone(zone).offset_seconds() == seconds.to_i64()
     }
     let last = Moment.from_date(std.time.civil_from_days(std.time.CIVIL_MAX_DAY)).add(86_399, .Second)?
     let ahead = time.TimeZone.fixed(3600, "AHEAD")
