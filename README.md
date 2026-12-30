@@ -21,7 +21,7 @@ blood pkg add time --caps Fs
 blood pkg add github:gloomco/blood-moon --branch main --name moon --caps Clock,Fs
 
 # Or one release:
-blood pkg add github:gloomco/blood-moon@v0.1.0 --name moon --caps Clock,Fs
+blood pkg add github:gloomco/blood-moon@v0.2.0 --name moon --caps Clock,Fs
 ```
 
 With `--branch main`, your copy changes only when you run `blood pkg update`.

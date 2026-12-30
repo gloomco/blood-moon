@@ -2,7 +2,7 @@
 
 All notable changes to moon are documented here.
 
-## Unreleased
+## 0.2.0 - 2026-12-30
 
 ### Added
 
@@ -20,8 +20,8 @@ All notable changes to moon are documented here.
 
 - **Breaking:** moves that leave the supported range now fail with `OutOfRange` instead of stopping
   the program. These methods now need `?` or a `catch`:
-  - `Moment`: `add`, `add_weekdays`, `next`, `previous`, `start_of`, `end_of`, `is_same`, `iso_week`,
-    `iso_year` and `in_zone`.
+  - `Moment`: `add`, `add_weekdays`, `next`, `previous`, `start_of`, `end_of`, `is_same`,
+    `iso_week`, `iso_year` and `in_zone`.
   - `Zoned`: `add`, `start_of`, `end_of`, `until`, `moment` and `format`.
 - **Breaking:** a `Moment` no longer stands for a time in UTC. Exact times are always a `Zoned`:
   - `parse_utc` is now `parse_offset`, and `Moment.from_timestamp` is now `Zoned.from_timestamp`.
@@ -31,6 +31,7 @@ All notable changes to moon are documented here.
 - **Breaking:** `relative_to` and `from_now` say `just now` for anything under a minute away, and
   `tomorrow`, `yesterday`, `next week` or `last week` for one whole day or week away when the
   calendar agrees, instead of `in 1 day` and so on.
+- Tested with Blood 0.0.27.
 
 ### Fixed
 
@@ -59,7 +60,7 @@ All notable changes to moon are documented here.
 
 ### Changed
 
-- Tested with Blood 0.0.26.
+- Tested with Blood 0.0.25.
 
 ### Fixed
 
