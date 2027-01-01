@@ -10,7 +10,7 @@ due.is_weekend()                              // true
 due.relative_to(moon.date(2027, 1, 5)?)       // "in 1 month"
 ```
 
-Blood is pre-alpha and changes between releases. This version is tested with Blood 0.0.27.
+Blood is pre-alpha and changes between releases. This version is tested with Blood 0.0.30.
 
 ## Install
 
